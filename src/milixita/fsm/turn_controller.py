@@ -509,6 +509,7 @@ class TurnController:
         orchestrator: Any | None = None,
         emit_audio_levels: bool = False,
         audio_levels_interval_ms: float = 40.0,
+        wait_for_playback_drain: bool = False,
     ) -> None:
         self.fsm = fsm or VoiceStateMachine()
         if privacy is not None:
@@ -545,6 +546,7 @@ class TurnController:
         self.orchestrator = orchestrator
         self.emit_audio_levels = bool(emit_audio_levels)
         self.audio_levels_interval_ms = float(audio_levels_interval_ms)
+        self.wait_for_playback_drain = bool(wait_for_playback_drain)
         self._last_levels_emit_ms: float = 0.0
 
         self._active_ctx: _ActiveTurnContext | None = None
@@ -980,6 +982,8 @@ class TurnController:
     ) -> None:
         assert self.tts is not None
         meta_idx = 0
+        playback_started_at: float | None = None
+        emitted_audio_s: float = 0.0
 
         while True:
             if ctx.cancel_event.is_set() or not self.fsm.is_valid_epoch(ctx.epoch):
@@ -1050,6 +1054,11 @@ class TurnController:
                     except asyncio.QueueEmpty:
                         drained_item = None
                     if drained_item is not None and self.fsm.is_valid_epoch(drained_item[0]):
+                        if playback_started_at is None:
+                            playback_started_at = time.monotonic()
+                        emitted_audio_s += len(drained_item[1]) / float(
+                            2 * max(self.ring_buffer.sample_rate, 1)
+                        )
                         await self._emit_tts_audio_packets(
                             drained_item[1],
                             turn_id=ctx.turn_id,
@@ -1066,6 +1075,20 @@ class TurnController:
                             raise
                         except Exception:
                             pass
+
+        if (
+            self.wait_for_playback_drain
+            and playback_started_at is not None
+            and not ctx.cancel_event.is_set()
+            and self.fsm.is_valid_epoch(ctx.epoch)
+        ):
+            elapsed_s = time.monotonic() - playback_started_at
+            remaining_s = emitted_audio_s - elapsed_s
+            if remaining_s > 0.0:
+                try:
+                    await asyncio.wait_for(ctx.cancel_event.wait(), timeout=remaining_s)
+                except TimeoutError:
+                    pass
 
     async def _persist_turn_and_consolidate(
         self,

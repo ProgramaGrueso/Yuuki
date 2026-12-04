@@ -233,6 +233,7 @@ class MilixitaApp:
             system_prompt_base=MILIXITA_BASE_SYSTEM_PROMPT,
             orchestrator=self.broker,
             emit_audio_levels=True,
+            wait_for_playback_drain=not self.settings.mock_models,
         )
 
         self.runtime = AppRuntime(

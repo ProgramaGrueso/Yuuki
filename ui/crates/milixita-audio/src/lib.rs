@@ -43,9 +43,9 @@ pub const DEFAULT_CAPTURE_CAPACITY_SAMPLES: usize = CAPTURE_FRAME_SAMPLES * 32;
 pub const PLAYBACK_SAMPLE_RATE: u32 = 24_000;
 /// Canales de reproducción (`1` = mono; PipeWire convierte/mezcla hacia el sink AEC estéreo).
 pub const PLAYBACK_CHANNELS: u32 = 1;
-/// Capacidad máxima del ring de salida en milisegundos (`400 ms` según §2.2).
-pub const PLAYBACK_CAPACITY_MS: u32 = 400;
-/// Capacidad del ring de salida en muestras (`400 ms` @ `24 kHz` = `9,600` muestras).
+/// Capacidad máxima del ring de salida en milisegundos (`30 s` para cláusulas completas sin truncamiento).
+pub const PLAYBACK_CAPACITY_MS: u32 = 30_000;
+/// Capacidad del ring de salida en muestras (`30,000 ms` @ `24 kHz` = `720,000` muestras).
 pub const PLAYBACK_CAPACITY_SAMPLES: usize =
     (PLAYBACK_SAMPLE_RATE as usize * PLAYBACK_CAPACITY_MS as usize) / 1000;
 

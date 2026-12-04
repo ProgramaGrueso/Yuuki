@@ -216,3 +216,45 @@ async def test_ws_origin_rejection_and_audio_error_rate_limit(
         server.should_exit = True
         await server_task
         await app_runner.stop()
+
+
+async def test_wait_for_playback_drain_keeps_speaking_and_interrupts_cleanly() -> None:
+    """Con `wait_for_playback_drain=True`, la FSM sigue en SPEAKING mientras drena y corta rápido."""
+    from milixita.fsm.states import BargeInTrigger, VoiceState
+    from milixita.fsm.turn_controller import TurnController
+    from milixita.tts.qwen3_tts_engine import DummyTTSEngine
+
+    class _SimpleLLM:
+        async def stream_chat(
+            self,
+            messages: list[dict[str, str]],
+            turn_id: int,
+            epoch: int,
+            cancel_event: asyncio.Event,
+            temperature: float = 0.7,
+        ):
+            del messages, turn_id, epoch, cancel_event, temperature
+            yield "Hola."
+
+    tts = DummyTTSEngine(fixed_duration_s=0.45)
+    ctrl = TurnController(
+        llm=_SimpleLLM(),
+        tts=tts,
+        wait_for_playback_drain=True,
+    )
+    try:
+        turn_task = ctrl.submit_text_turn("Hola", speak_response=True)
+        await asyncio.sleep(0.12)
+        assert ctrl.state == VoiceState.SPEAKING
+
+        t0 = time.perf_counter()
+        latency_ms = await ctrl.trigger_barge_in(BargeInTrigger.UI_STOP, preserve_listening=False)
+        try:
+            await asyncio.wait_for(turn_task, timeout=0.2)
+        except asyncio.CancelledError:
+            pass
+        assert latency_ms < 50.0
+        assert (time.perf_counter() - t0) < 0.15
+        assert ctrl.state == VoiceState.IDLE
+    finally:
+        await ctrl.close()

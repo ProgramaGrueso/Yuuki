@@ -292,7 +292,7 @@ async fn run_connected_session(
             match next_msg {
                 Ok(WsMessage::Binary(bytes)) => {
                     if let Some(handle) = audio_handle_in.as_ref() {
-                        push_incoming_audio_frame(handle, bytes.as_ref());
+                        push_incoming_audio_frame(handle, bytes.as_ref()).await;
                     }
                 }
                 Ok(WsMessage::Close(_)) => break,
@@ -454,7 +454,7 @@ fn sync_audio_on_control(
     }
 }
 
-fn push_incoming_audio_frame(handle: &AudioHandle, raw_bytes: &[u8]) {
+async fn push_incoming_audio_frame(handle: &AudioHandle, raw_bytes: &[u8]) {
     let Ok((header, payload)) = unpack_audio_frame(raw_bytes) else {
         return;
     };
@@ -462,10 +462,9 @@ fn push_incoming_audio_frame(handle: &AudioHandle, raw_bytes: &[u8]) {
         return;
     }
 
-    match header.sample_format {
-        AudioSampleFormat::PcmS16le => {
-            let _ = handle.push_tts_pcm(header.epoch, payload);
-        }
+    let converted: Vec<u8>;
+    let pcm_bytes: &[u8] = match header.sample_format {
+        AudioSampleFormat::PcmS16le => payload,
         AudioSampleFormat::PcmF32le => {
             let mut s16_bytes = Vec::with_capacity(payload.len() / 2);
             for chunk in payload.chunks_exact(4) {
@@ -474,7 +473,24 @@ fn push_incoming_audio_frame(handle: &AudioHandle, raw_bytes: &[u8]) {
                 let i16_val = (clamped * 32767.0).round() as i16;
                 s16_bytes.extend_from_slice(&i16_val.to_le_bytes());
             }
-            let _ = handle.push_tts_pcm(header.epoch, &s16_bytes);
+            converted = s16_bytes;
+            &converted
+        }
+    };
+
+    let mut offset = 0usize;
+    while offset < pcm_bytes.len() {
+        if handle.active_epoch() != header.epoch || !handle.is_running() {
+            break;
+        }
+        match handle.push_tts_pcm(header.epoch, &pcm_bytes[offset..]) {
+            Ok(written_samples) if written_samples > 0 => {
+                offset = offset.saturating_add(written_samples * 2);
+            }
+            Ok(_) => {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            Err(_) => break,
         }
     }
 }

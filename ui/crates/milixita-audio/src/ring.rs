@@ -1050,7 +1050,11 @@ mod tests {
     #[test]
     fn playback_ring_discards_stale_epoch_in_o1_and_bounds_capacity_to_400ms() {
         let epoch_ctrl = AudioEpochController::new(1);
-        let mut ring = PlaybackRing::new(epoch_ctrl.clone());
+        let bounded_cap = 9_600; // 400 ms @ 24 kHz explícitos
+        let metrics = Arc::new(AudioMetrics::new(bounded_cap, PLAYBACK_SAMPLE_RATE));
+        let mut ring =
+            PlaybackRing::with_config(epoch_ctrl.clone(), metrics, bounded_cap, FADE_OUT_SAMPLES)
+                .expect("config válida");
 
         // Rechazo O(1) de época antigua (0) y futura no activa (2).
         let stale_pcm = encode_s16le(&[1_500i16; 480]);
@@ -1066,17 +1070,39 @@ mod tests {
         ));
 
         // Capacidad máxima acotada a 400 ms @ 24 kHz = 9,600 muestras.
-        let oversized = encode_s16le(&vec![4_000i16; PLAYBACK_CAPACITY_SAMPLES + 1_200]);
+        let oversized = encode_s16le(&vec![4_000i16; bounded_cap + 1_200]);
         let accepted = ring.push_tts_pcm(1, &oversized).unwrap();
-        assert_eq!(accepted, PLAYBACK_CAPACITY_SAMPLES);
-        assert_eq!(ring.out_buffered_samples(), PLAYBACK_CAPACITY_SAMPLES);
+        assert_eq!(accepted, bounded_cap);
+        assert_eq!(ring.out_buffered_samples(), bounded_cap);
         assert_eq!(ring.out_buffer_ms(), 400);
         assert_eq!(ring.metrics().playback_overruns(), 1_200);
 
         // Un nuevo push con buffer lleno no sobrepasa 400 ms.
         assert_eq!(ring.push_tts_pcm(1, &stale_pcm).unwrap(), 0);
-        assert_eq!(ring.out_buffered_samples(), PLAYBACK_CAPACITY_SAMPLES);
+        assert_eq!(ring.out_buffered_samples(), bounded_cap);
         assert_eq!(ring.metrics().playback_overruns(), 1_680);
+    }
+
+    #[test]
+    fn playback_ring_accepts_full_5s_clause_without_overrun_and_interrupts_cleanly() {
+        let epoch_ctrl = AudioEpochController::new(1);
+        let mut ring = PlaybackRing::new(epoch_ctrl.clone());
+        let five_seconds = vec![2_500i16; 120_000]; // 5 s @ 24 kHz
+        let pcm = encode_s16le(&five_seconds);
+
+        let accepted = ring.push_tts_pcm(1, &pcm).unwrap();
+        assert_eq!(accepted, 120_000);
+        assert_eq!(ring.metrics().playback_overruns(), 0);
+        assert_eq!(ring.out_buffer_ms(), 5_000);
+
+        // Barge-in descarta el remanente y aplica fade-out lineal de 120 muestras.
+        let mut head = [0i16; 240];
+        ring.read_i16(&mut head);
+        epoch_ctrl.interrupt_output(2);
+        let mut tail = [0i16; 480];
+        let stats = ring.read_i16(&mut tail);
+        assert_eq!(stats.fade_samples, FADE_OUT_SAMPLES);
+        assert_eq!(stats.discarded_stale_samples, 120_000 - 240);
     }
 
     #[test]
