@@ -97,3 +97,34 @@ GPU es **25.9× más rápida** y no compite por los 8 hilos CPU con `llama-serve
 
 - **Desglose de latencia del turno E2E en vivo:** VAD `35.20 ms` + STT GPU `276.96 ms` + Embeddings `49.36 ms` + LLM (`TTFT 1488.61 ms`, total `2226.15 ms` @ `55.53 tok/s`) + TTS 1.ª cláusula (`3.68 s` audio) `6768.96 ms` = **`9357.49 ms` totales**.
 - **Balance de capacidad:** RAM (`15.43 GiB < 48 GiB`) y Swap (`0` thrashing en inferencia) cumplen con amplia holgura. VRAM (`14,792 MiB < 15,000 MiB`) cumple el límite de `15.0 GB`, pero deja margen estrecho (`1,181 MiB` libres totales), por lo que en Fase 2/3 se contempla `--moe-cache-mib 3072` (o `2048` del Perfil B) y optimización TTS para recuperar `>= 1.5–2.0 GiB` de colchón.
+
+---
+
+## 5. Optimización TTS en GPU (`scripts/bench_tts_optim.py`, Fase 3-GPU)
+
+- **Datos crudos:** [`docs/bench_tts_optim.json`](bench_tts_optim.json)
+- **Tope de seguridad descubierto:** El `generate_config.json` de `Qwen3-TTS` fija `max_new_tokens: 8192`, lo que ante ausencia de EOS provoca generación desbocada (`> 9 min`). Se añadió tope `max_new_tokens = 360` en [`config.py`](../src/milixita/config.py) y [`qwen3_tts_engine.py`](../src/milixita/tts/qwen3_tts_engine.py).
+
+| Variante evaluada (`bfloat16`, `sdpa`) | Carga (s) | VRAM pico (MiB) | RTF cláusula corta | RTF cláusula media | Similitud hablante (espacio 1.7B) | ASR (`char_sim`) |
+|---|---:|---:|---:|---:|---:|---:|
+| `Qwen3-TTS-12Hz-1.7B-Base` (baseline) | `3.091` | `5781` | `1.7788` | `1.7667` | `0.9810` | `1.0000` |
+| **`Qwen3-TTS-12Hz-1.7B-Base` + `torch.compile(mode="default")`** *(Ganador)* | `3.091` *(warmup `31.2 s`)* | **`5825`** | **`0.6868`** (`+61.4%`) | **`0.6801`** (`+61.5%`) | `0.9743` | `1.0000` |
+| `Qwen3-TTS-12Hz-0.6B-Base` (sin compilar) | `2.716` | `5243` | `1.7440` | `1.7437` | `0.9793` | `1.0000` |
+| `Qwen3-TTS-12Hz-1.7B-VoiceDesign` (susurro nativo [`sample_susurro_v2.wav`](samples/sample_susurro_v2.wav)) | `43.773` | `5238` | `1.7766` *(susurro)* | — | `0.9146` | `1.0000` |
+
+**Conclusión Fase 3-GPU:** Activar `tts_compile = True` (`torch.compile(mode="default")`) sobre `Qwen3-TTS-12Hz-1.7B-Base` lleva la síntesis de voz por debajo de tiempo real (`RTF ~0.68`) con solo `+44 MiB` extra de VRAM y preservando `ASR = 1.0`.
+
+---
+
+## 6. Validación E2E Real en GPU sobre `MilixitaApp` (Fase 7)
+
+- **Script / Datos crudos:** [`scripts/verify_e2e_gpu.py`](../scripts/verify_e2e_gpu.py) · [`docs/verify_e2e_gpu.json`](verify_e2e_gpu.json)
+- **Configuración real:** `MilixitaApp` (`mock_models=False`), `llama-server` (`1.1.1-dev`) en `:18082` con `--vram-mode completo` (`--moe-cache-mib 4096 -np 2 -t 6 --reasoning off`), STT GPU (`int8_float16`), `Qwen3-TTS-12Hz-1.7B-Base` compilado, `MiniLMEmbedder` CPU y SQLite WAL.
+- **Telemetría continua (`866` muestras):**
+  - Baseline GPU: `696 MiB` usados / `15,277 MiB` libres → **Pico GPU E2E: `14,473 MiB` usados / `1,501 MiB` libres** (`0` OOM CUDA).
+  - Baseline RAM: `8,431 MiB` → **Pico RAM: `14,759 MiB` (`+6,328 MiB` sobre `64,199 MiB`)**, Swap pico `1,914 MiB` (`+141 MiB`, `0` thrashing).
+- **Resultados funcionales verificados:**
+  - **6 turnos conversacionales (Turno 1 audio `MLX1` 246 frames + Turnos 2–6 texto):** STT `confidence = 0.9407` (`"Hola Milixita, necesito revisar las notas de la reunión de mañana y confirmar el horario antes de las 10."`); cambios en vivo a `susurro` (`Turn 3`, `6.73 s` para `7.16 s` de audio), `seria` (`Turn 4`, `8.33 s` para `9.44 s` de audio) y `normal` (`Turn 5`, `6.08 s` para `6.32 s` de audio).
+  - **Barge-in en vivo (`voice.barge_in` en `THINKING`):** `cancel_output_latency_ms = 40.9 ms`, `return_to_idle_ms = 40.94 ms`, `sse_stream_cancelled = true`, recuperación exitosa en el turno siguiente.
+  - **Consolidación + Reinicio completo de `MilixitaApp`:** consolidó `14` turnos con extractor LLM (`used_fallback = false`, `summary_id = 1`, `3` hechos persistidos); tras reiniciar `MilixitaApp` sobre la misma DB SQLite (`PRAGMA integrity_check = ok`), recuperó con exactitud `"azul cobalto"` y `"Cusco"`.
+- **Limpieza verificada:** `pgrep -af llama-server` vacío y GPU en `713 MiB` usados / `15,261 MiB` libres.

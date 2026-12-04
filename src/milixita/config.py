@@ -55,6 +55,9 @@ class MilixitaSettings(BaseSettings):
     tts_model_id: str = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
     tts_device: str = "cuda"
     tts_dtype: str = "bfloat16"
+    tts_compile: bool = True
+    tts_compile_mode: str = "default"
+    tts_max_new_tokens: int = Field(default=360, ge=32, le=2048)
     anchor_wav_path: Path = Field(
         default_factory=lambda data: data["project_root"] / "docs" / "samples" / "ref_maple_es.wav"
     )

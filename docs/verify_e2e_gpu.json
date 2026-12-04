@@ -1,0 +1,354 @@
+{
+  "timestamp_utc": "2026-12-04T18:10:31Z",
+  "config": {
+    "tts_model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "llama_threads": 6,
+    "vram_mode": "completo",
+    "llama_port": 18082,
+    "ws_port": 18765,
+    "stt_probe_wav": "/home/juang/projects/Milixita/docs/samples/stt_probe_es.wav",
+    "db_path": "/tmp/milixita_e2e_gpu_4uqg81o7/milixita_e2e_gpu.db"
+  },
+  "status": "passed",
+  "session_1": {
+    "boot_s": 7.404,
+    "health": {
+      "status": "ok",
+      "session_id": "sess-gpu-e2e-1",
+      "fsm_state": "IDLE",
+      "vocal_style": "normal",
+      "active_tasks": 0,
+      "privacy": {
+        "mic_muted": false,
+        "speaker_muted": false,
+        "ptt_mode": false,
+        "headset_profile": false,
+        "memory_capture_paused": false,
+        "incognito_session": false,
+        "aec_node_active": false
+      },
+      "llama_server_ok": true,
+      "stt_ok": true,
+      "tts_ok": true,
+      "vram_used_mib": null,
+      "vram_total_mib": 0,
+      "ram_used_mib": 10577,
+      "context_usage_ratio": 0.0
+    },
+    "turns": [
+      {
+        "turn_wall_ms": 63688.01,
+        "ttft_ms": 1866.82,
+        "tok_per_sec": 27.34,
+        "assistant_text": "¡Hola! Claro, te ayudo con eso. Pero primero necesito aclararte algo: yo no tengo acceso directo a tus notas de reunión ni a tu calendario, así que no puedo consultarlas por mi cuenta.\n\nLo que sí puedo hacer es ayudarte a redactar un mensaje para confirmar el horario con las personas correspondientes, o si me compartes las notas que tienes a mano, te ayudo a revisarlas y organizarlas.\n\n¿Qué te resulta más útil?",
+        "stt_transcript": {
+          "is_final": true,
+          "text": "Hola Milixita, necesito revisar las notas de la reunión de mañana y confirmar el horario antes de las 10.",
+          "language": "es",
+          "confidence": 0.9407,
+          "duration_ms": 6400,
+          "no_speech_prob": 0.0
+        },
+        "tts_chunks_count": 4,
+        "tts_styles_used": [
+          "normal",
+          "normal",
+          "normal",
+          "normal"
+        ],
+        "style_changes": [],
+        "input_mode": "audio_mlx1",
+        "wav_path": "/home/juang/projects/Milixita/docs/samples/stt_probe_es.wav",
+        "frames_512_sent": 246,
+        "stt_latency_ms": 2098.98,
+        "user_text": "Hola Milixita, necesito revisar las notas de la reunión de mañana y confirmar el horario antes de las 10.",
+        "tts_audio": {
+          "packets_count": 584,
+          "total_pcm_bytes": 1121280,
+          "audio_duration_s": 23.36,
+          "sample_rates": [
+            24000
+          ]
+        },
+        "turn_number": 1
+      },
+      {
+        "turn_wall_ms": 15085.29,
+        "ttft_ms": 1872.75,
+        "tok_per_sec": 20.64,
+        "assistant_text": "¡Ah, qué bonito! El azul cobalto, me encanta. Y Cusco, ¡una ciudad preciosa! Debe ser wonderful vivir ahí, rodeada de tanta historia y paisajes increíbles.\n\nLo tengo presente para nuestras conversaciones. ¿Hay algo más sobre ti que te gustaría que recordara, o en qué más te puedo ayudar hoy?",
+        "stt_transcript": null,
+        "tts_chunks_count": 5,
+        "tts_styles_used": [
+          "normal",
+          "normal",
+          "normal",
+          "normal",
+          "normal"
+        ],
+        "style_changes": [],
+        "input_mode": "text",
+        "user_text": "Por favor recuerda esto sobre mí: mi color favorito es el azul cobalto y vivo en Cusco.",
+        "tts_audio": {
+          "packets_count": 452,
+          "total_pcm_bytes": 867840,
+          "audio_duration_s": 18.08,
+          "sample_rates": [
+            24000
+          ]
+        },
+        "turn_number": 2
+      },
+      {
+        "turn_wall_ms": 6729.44,
+        "ttft_ms": 1185.03,
+        "tok_per_sec": 17.49,
+        "assistant_text": "Respira hondo... deja que el silencio te abrace como las montañas de Cusco al atardecer... todo puede esperar...",
+        "stt_transcript": null,
+        "tts_chunks_count": 1,
+        "tts_styles_used": [
+          "susurro"
+        ],
+        "style_changes": [
+          {
+            "voice_identity": "maple_es_v1",
+            "previous_style": "normal",
+            "new_style": "susurro",
+            "trigger": "natural_intent",
+            "confidence": 0.99,
+            "matched_phrase": "susurrame"
+          }
+        ],
+        "input_mode": "text",
+        "user_text": "Susúrrame por favor una frase breve y tranquila para descansar.",
+        "tts_audio": {
+          "packets_count": 179,
+          "total_pcm_bytes": 343680,
+          "audio_duration_s": 7.16,
+          "sample_rates": [
+            24000
+          ]
+        },
+        "turn_number": 3
+      },
+      {
+        "turn_wall_ms": 8328.09,
+        "ttft_ms": 1260.36,
+        "tok_per_sec": 16.48,
+        "assistant_text": "Ser puntual es una forma de respeto hacia los demás y hacia su tiempo. Además, refleja disciplina y compromiso con cada responsabilidad que asumes.",
+        "stt_transcript": null,
+        "tts_chunks_count": 2,
+        "tts_styles_used": [
+          "seria",
+          "seria"
+        ],
+        "style_changes": [
+          {
+            "voice_identity": "maple_es_v1",
+            "previous_style": "susurro",
+            "new_style": "seria",
+            "trigger": "natural_intent",
+            "confidence": 0.95,
+            "matched_phrase": "seria"
+          }
+        ],
+        "input_mode": "text",
+        "user_text": "Ponte más seria y dime en dos frases por qué es importante ser puntual.",
+        "tts_audio": {
+          "packets_count": 236,
+          "total_pcm_bytes": 453120,
+          "audio_duration_s": 9.44,
+          "sample_rates": [
+            24000
+          ]
+        },
+        "turn_number": 4
+      },
+      {
+        "turn_wall_ms": 6076.49,
+        "ttft_ms": 1107.35,
+        "tok_per_sec": 17.59,
+        "assistant_text": "¡Buenas tardes! Espero que estés teniendo un gran día por allá en Cusco. ¿En qué te puedo ayudar?",
+        "stt_transcript": null,
+        "tts_chunks_count": 2,
+        "tts_styles_used": [
+          "normal",
+          "normal"
+        ],
+        "style_changes": [
+          {
+            "voice_identity": "maple_es_v1",
+            "previous_style": "seria",
+            "new_style": "normal",
+            "trigger": "natural_intent",
+            "confidence": 0.95,
+            "matched_phrase": "normal"
+          }
+        ],
+        "input_mode": "text",
+        "user_text": "Vuelve a tono normal y dime un saludo breve de buenas tardes.",
+        "tts_audio": {
+          "packets_count": 158,
+          "total_pcm_bytes": 303360,
+          "audio_duration_s": 6.32,
+          "sample_rates": [
+            24000
+          ]
+        },
+        "turn_number": 5
+      },
+      {
+        "turn_wall_ms": 12769.26,
+        "ttft_ms": 1280.06,
+        "tok_per_sec": 22.75,
+        "assistant_text": "Cusco es una ciudad mágica que combina la riqueza histórica del Imperio Inca con calles empedradas llenas de color y tradición. Además, está rodeada de paisajes andinos impressionantes que la convierten en un tesoro cultural del Perú.",
+        "stt_transcript": null,
+        "tts_chunks_count": 2,
+        "tts_styles_used": [
+          "normal",
+          "normal"
+        ],
+        "style_changes": [],
+        "input_mode": "text",
+        "user_text": "Muchas gracias, explícame en dos oraciones qué caracteriza al Cusco.",
+        "tts_audio": {
+          "packets_count": 380,
+          "total_pcm_bytes": 729600,
+          "audio_duration_s": 15.2,
+          "sample_rates": [
+            24000
+          ]
+        },
+        "turn_number": 6
+      }
+    ],
+    "style_checks": {
+      "turn_3_susurro_ok": true,
+      "turn_4_seria_ok": true,
+      "turn_5_normal_ok": true
+    },
+    "barge_in": {
+      "triggered_in_state": "THINKING",
+      "cancel_output_latency_ms": 40.9,
+      "return_to_idle_ms": 40.94,
+      "tts_cancel_output": {
+        "target_epoch": 0,
+        "target_turn_id": 7,
+        "reason": "user_stop"
+      },
+      "sse_stream_cancelled": true,
+      "residual_audio_drained": {
+        "packets_count": 0,
+        "total_pcm_bytes": 0,
+        "audio_duration_s": 0.0,
+        "sample_rates": []
+      },
+      "recovery_turn": {
+        "turn_wall_ms": 5047.74,
+        "ttft_ms": 1210.89,
+        "tok_per_sec": 11.49,
+        "assistant_text": "¡Todo sigue perfecto! Aquí estoy cuando me necesites. ¡Cuídate mucho!",
+        "stt_transcript": null,
+        "tts_chunks_count": 2,
+        "tts_styles_used": [
+          "explicativa_didactica",
+          "explicativa_didactica"
+        ],
+        "style_changes": [],
+        "input_mode": "text",
+        "user_text": "Perfecto, ya te interrumpí; confírmame con una frase corta que todo sigue bien.",
+        "tts_audio": {
+          "packets_count": 128,
+          "total_pcm_bytes": 245760,
+          "audio_duration_s": 5.12,
+          "sample_rates": [
+            24000
+          ]
+        }
+      },
+      "passed": true
+    },
+    "consolidation": {
+      "consolidated_turns": 14,
+      "used_fallback": false,
+      "summary_id": 1,
+      "upserted_fact_ids": [
+        1,
+        2,
+        3
+      ],
+      "total_facts_persisted": 3,
+      "persisted_fact_contents": [
+        "El usuario tenía una reunión al día siguiente y necesitaba revisar notas y confirmar horario antes de las 10.",
+        "El usuario vive en Cusco, Perú.",
+        "El color favorito del usuario es el azul cobalto."
+      ]
+    }
+  },
+  "session_2_restart_persistence": {
+    "boot_s": 3.064,
+    "sqlite_integrity_check": "ok",
+    "recall_turn": {
+      "turn_wall_ms": 14578.29,
+      "ttft_ms": 2317.72,
+      "tok_per_sec": 10.33,
+      "assistant_text": "Tu color favorito es el azul cobalto, y vives en Cusco, Perú. Lo tengo bien presente. ¿En qué más te puedo ayudar?",
+      "stt_transcript": null,
+      "tts_chunks_count": 3,
+      "tts_styles_used": [
+        "normal",
+        "normal",
+        "normal"
+      ],
+      "style_changes": [],
+      "input_mode": "text",
+      "user_text": "¿Cuál es mi color favorito y dónde vivo?",
+      "tts_audio": {
+        "packets_count": 234,
+        "total_pcm_bytes": 449280,
+        "audio_duration_s": 9.36,
+        "sample_rates": [
+          24000
+        ]
+      }
+    },
+    "recalled_color_azul_cobalto": true,
+    "recalled_city_cusco": true,
+    "passed": true
+  },
+  "telemetry": {
+    "samples_count": 866,
+    "baseline_gpu": {
+      "used_mib": 696,
+      "free_mib": 15277,
+      "total_mib": 16376
+    },
+    "baseline_ram": {
+      "mem_total_mib": 64199,
+      "mem_used_mib": 8431,
+      "mem_available_mib": 55767,
+      "swap_total_mib": 64198,
+      "swap_used_mib": 1773
+    },
+    "vram_peak_used_mib": 14473,
+    "vram_min_free_mib": 1501,
+    "ram_peak_used_mib": 14759,
+    "ram_delta_mib": 6328,
+    "swap_peak_used_mib": 1914,
+    "swap_delta_mib": 141
+  },
+  "post_cleanup": {
+    "gpu": {
+      "used_mib": 978,
+      "free_mib": 14996,
+      "total_mib": 16376
+    },
+    "ram": {
+      "mem_total_mib": 64199,
+      "mem_used_mib": 13542,
+      "mem_available_mib": 50656,
+      "swap_total_mib": 64198,
+      "swap_used_mib": 1914
+    }
+  }
+}

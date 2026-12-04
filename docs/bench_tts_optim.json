@@ -1,0 +1,371 @@
+{
+  "timestamp_utc": "2026-12-04T18:08:05Z",
+  "python_executable": "/home/juang/projects/Milixita/.venv/bin/python",
+  "python_version": "3.12.13",
+  "reference_wav": "/home/juang/projects/Milixita/docs/samples/ref_maple_es.wav",
+  "reference_text": "¿Me puedes explicar un poquito? Eso es para el trabajo, estoy perdida, ¿me puede decir qué trabajos quedan?",
+  "gpu_before": {
+    "used_mib": 748,
+    "free_mib": 15226,
+    "total_mib": 16376
+  },
+  "gpu_after_cleanup": {
+    "used_mib": 976,
+    "free_mib": 14997,
+    "total_mib": 16376
+  },
+  "variant_a_17b": {
+    "model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "dtype": "bfloat16",
+    "device": "cuda:0",
+    "vram_before_mib": 748,
+    "baseline": {
+      "status": "ok",
+      "load_time_s": 3.091,
+      "downloaded_from_hf": false,
+      "vram_after_load_mib": 5129,
+      "vram_delta_load_mib": 4381,
+      "prompt_build_ms": 1099.21,
+      "warmup": {
+        "text": "Listo, empezamos ahora.",
+        "synth_ms": 3214.66,
+        "audio_duration_s": 1.76
+      },
+      "short_clause": {
+        "text": "Claro, dame un segundo para revisarlo.",
+        "runs": [
+          {
+            "synth_ms": 5316.64,
+            "audio_duration_s": 2.96,
+            "rtf": 1.7962,
+            "hit_max_tokens_cap": false
+          },
+          {
+            "synth_ms": 4966.71,
+            "audio_duration_s": 2.8,
+            "rtf": 1.7738,
+            "hit_max_tokens_cap": false
+          },
+          {
+            "synth_ms": 4663.55,
+            "audio_duration_s": 2.64,
+            "rtf": 1.7665,
+            "hit_max_tokens_cap": false
+          }
+        ],
+        "mean_synth_ms": 4982.3,
+        "median_synth_ms": 4966.71,
+        "mean_rtf": 1.7788,
+        "median_rtf": 1.7738
+      },
+      "medium_clause": {
+        "text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+        "runs": [
+          {
+            "synth_ms": 14866.22,
+            "audio_duration_s": 8.4,
+            "rtf": 1.7698,
+            "hit_max_tokens_cap": false
+          },
+          {
+            "synth_ms": 13121.0,
+            "audio_duration_s": 7.44,
+            "rtf": 1.7636,
+            "hit_max_tokens_cap": false
+          }
+        ],
+        "mean_synth_ms": 13993.61,
+        "median_synth_ms": 13993.61,
+        "mean_rtf": 1.7667,
+        "median_rtf": 1.7667
+      },
+      "sample_path": "/home/juang/projects/Milixita/docs/samples/sample_normal_17b_baseline.wav",
+      "sample_acoustics": {
+        "duration_s": 7.44,
+        "sample_rate": 24000,
+        "rms_dbfs": -20.26,
+        "peak_dbfs": -2.96,
+        "voiced_fraction": 0.811,
+        "f0_median_hz": 208.5,
+        "spectral_centroid_hz": 1429.9
+      },
+      "speaker_cosine_sim_native": 0.981,
+      "vram_peak_mib": 5781,
+      "vram_min_free_mib": 10193,
+      "torch_max_allocated_mib": 4487.5
+    },
+    "torch_compile": {
+      "status": "ok",
+      "compile_mode": "default",
+      "python_version": "3.12.13",
+      "torch_version": "2.15.0+cu132",
+      "cuda_version": "13.2",
+      "faster_than_baseline": true,
+      "short_clause_speedup_pct": 61.39,
+      "medium_clause_speedup_pct": 61.5,
+      "warmup": {
+        "text": "Listo, empezamos ahora.",
+        "synth_ms": 31225.04,
+        "audio_duration_s": 2.48
+      },
+      "short_clause": {
+        "text": "Claro, dame un segundo para revisarlo.",
+        "runs": [
+          {
+            "synth_ms": 2575.48,
+            "audio_duration_s": 3.76,
+            "rtf": 0.685,
+            "hit_max_tokens_cap": false
+          },
+          {
+            "synth_ms": 2048.8,
+            "audio_duration_s": 2.96,
+            "rtf": 0.6922,
+            "hit_max_tokens_cap": false
+          },
+          {
+            "synth_ms": 2076.51,
+            "audio_duration_s": 3.04,
+            "rtf": 0.6831,
+            "hit_max_tokens_cap": false
+          }
+        ],
+        "mean_synth_ms": 2233.6,
+        "median_synth_ms": 2076.51,
+        "mean_rtf": 0.6868,
+        "median_rtf": 0.685
+      },
+      "medium_clause": {
+        "text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+        "runs": [
+          {
+            "synth_ms": 5182.77,
+            "audio_duration_s": 7.6,
+            "rtf": 0.6819,
+            "hit_max_tokens_cap": false
+          },
+          {
+            "synth_ms": 4774.25,
+            "audio_duration_s": 7.04,
+            "rtf": 0.6782,
+            "hit_max_tokens_cap": false
+          }
+        ],
+        "mean_synth_ms": 4978.51,
+        "median_synth_ms": 4978.51,
+        "mean_rtf": 0.6801,
+        "median_rtf": 0.6801
+      },
+      "sample_path": "/home/juang/projects/Milixita/docs/samples/sample_normal_17b_compiled.wav",
+      "sample_acoustics": {
+        "duration_s": 7.04,
+        "sample_rate": 24000,
+        "rms_dbfs": -22.48,
+        "peak_dbfs": -1.5,
+        "voiced_fraction": 0.785,
+        "f0_median_hz": 203.7,
+        "spectral_centroid_hz": 1612.2
+      },
+      "speaker_cosine_sim_native": 0.9743,
+      "vram_peak_mib": 5825,
+      "vram_min_free_mib": 10149,
+      "torch_max_allocated_mib": 4487.0
+    },
+    "vram_after_cleanup_mib": 5191
+  },
+  "variant_b_06b": {
+    "model_id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+    "dtype": "bfloat16",
+    "device": "cuda:0",
+    "vram_before_mib": 5191,
+    "status": "ok",
+    "load_time_s": 2.716,
+    "downloaded_from_hf": false,
+    "vram_after_load_mib": 5195,
+    "vram_delta_load_mib": 4,
+    "prompt_build_ms": 39.37,
+    "warmup": {
+      "text": "Listo, empezamos ahora.",
+      "synth_ms": 5185.09,
+      "audio_duration_s": 2.96
+    },
+    "short_clause": {
+      "text": "Claro, dame un segundo para revisarlo.",
+      "runs": [
+        {
+          "synth_ms": 5747.34,
+          "audio_duration_s": 3.28,
+          "rtf": 1.7522,
+          "hit_max_tokens_cap": false
+        },
+        {
+          "synth_ms": 7686.35,
+          "audio_duration_s": 4.4,
+          "rtf": 1.7469,
+          "hit_max_tokens_cap": false
+        },
+        {
+          "synth_ms": 9565.08,
+          "audio_duration_s": 5.52,
+          "rtf": 1.7328,
+          "hit_max_tokens_cap": false
+        }
+      ],
+      "mean_synth_ms": 7666.26,
+      "median_synth_ms": 7686.35,
+      "mean_rtf": 1.744,
+      "median_rtf": 1.7469
+    },
+    "medium_clause": {
+      "text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+      "runs": [
+        {
+          "synth_ms": 16924.73,
+          "audio_duration_s": 9.68,
+          "rtf": 1.7484,
+          "hit_max_tokens_cap": false
+        },
+        {
+          "synth_ms": 17391.13,
+          "audio_duration_s": 10.0,
+          "rtf": 1.7391,
+          "hit_max_tokens_cap": false
+        }
+      ],
+      "mean_synth_ms": 17157.93,
+      "median_synth_ms": 17157.93,
+      "mean_rtf": 1.7437,
+      "median_rtf": 1.7437
+    },
+    "sample_path": "/home/juang/projects/Milixita/docs/samples/sample_normal_06b.wav",
+    "sample_acoustics": {
+      "duration_s": 10.0,
+      "sample_rate": 24000,
+      "rms_dbfs": -21.01,
+      "peak_dbfs": -1.5,
+      "voiced_fraction": 0.516,
+      "f0_median_hz": 216.5,
+      "spectral_centroid_hz": 2128.3
+    },
+    "speaker_cosine_sim_native": 0.9809,
+    "vram_peak_mib": 5243,
+    "vram_min_free_mib": 10731,
+    "torch_max_allocated_mib": 2600.7,
+    "vram_after_cleanup_mib": 5208
+  },
+  "variant_c_voice_design": {
+    "model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "dtype": "bfloat16",
+    "device": "cuda:0",
+    "vram_before_mib": 5208,
+    "instruct": "Voz femenina joven, cálida y muy suave, hablando en un susurro cercano y delicado en español, con aire aspirado, baja energía vocal y tono íntimo.",
+    "text": "Escúchame bajito, acércate un poco más que ya todos están descansando y no quiero hacer ruido.",
+    "status": "ok",
+    "load_time_s": 43.773,
+    "downloaded_from_hf": true,
+    "vram_after_load_mib": 5136,
+    "vram_peak_mib": 5238,
+    "vram_min_free_mib": 10736,
+    "torch_max_allocated_mib": 4171.4,
+    "synth_ms": 11228.05,
+    "audio_duration_s": 6.32,
+    "rtf": 1.7766,
+    "sample_path": "/home/juang/projects/Milixita/docs/samples/sample_susurro_v2.wav",
+    "acoustics": {
+      "duration_s": 6.32,
+      "sample_rate": 24000,
+      "rms_dbfs": -30.61,
+      "peak_dbfs": -14.0,
+      "voiced_fraction": 0.747,
+      "f0_median_hz": 236.7,
+      "spectral_centroid_hz": 3260.3
+    },
+    "whisper_quality_note": "voiced_fraction=0.747, rms_dbfs=-30.61, centroid_hz=3260.3",
+    "vram_after_cleanup_mib": 5107
+  },
+  "speaker_similarity_17b_space": {
+    "normal_06b": 0.9793,
+    "susurro_v2": 0.9146
+  },
+  "asr_evaluation": {
+    "status": "ok",
+    "model_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    "device": "cuda",
+    "compute_type": "int8_float16",
+    "items": {
+      "normal_17b_baseline": {
+        "path": "/home/juang/projects/Milixita/docs/samples/sample_normal_17b_baseline.wav",
+        "expected_text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+        "transcribed_text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+        "char_similarity": 1.0,
+        "language_probability": 1.0,
+        "asr_ms": 637.32
+      },
+      "normal_17b_compiled": {
+        "path": "/home/juang/projects/Milixita/docs/samples/sample_normal_17b_compiled.wav",
+        "expected_text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+        "transcribed_text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+        "char_similarity": 1.0,
+        "language_probability": 1.0,
+        "asr_ms": 404.11
+      },
+      "normal_06b": {
+        "path": "/home/juang/projects/Milixita/docs/samples/sample_normal_06b.wav",
+        "expected_text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+        "transcribed_text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+        "char_similarity": 1.0,
+        "language_probability": 1.0,
+        "asr_ms": 399.31
+      },
+      "susurro_v2": {
+        "path": "/home/juang/projects/Milixita/docs/samples/sample_susurro_v2.wav",
+        "expected_text": "Escúchame bajito, acércate un poco más que ya todos están descansando y no quiero hacer ruido.",
+        "transcribed_text": "Escúchame, bajito. Acércate un poco más que ya todos están descansando y no quiero hacer ruido.",
+        "char_similarity": 1.0,
+        "language_probability": 1.0,
+        "asr_ms": 379.85
+      }
+    }
+  },
+  "recommendation": {
+    "recommended_tts_model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "recommended_variant": "1.7B-Base_torch_compile",
+    "recommended_use_compile": true,
+    "best_short_rtf": 0.6868,
+    "best_medium_rtf": 0.6801,
+    "reason": "Seleccionado '1.7B-Base_torch_compile' por menor RTF en cláusula corta (0.6868) y media (0.6801) manteniendo calidad en español.",
+    "candidates": [
+      {
+        "id": "1.7B-Base_baseline",
+        "model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+        "use_compile": false,
+        "short_rtf": 1.7788,
+        "medium_rtf": 1.7667,
+        "vram_peak_mib": 5781,
+        "speaker_sim_17b": 0.981,
+        "asr_similarity": 1.0
+      },
+      {
+        "id": "1.7B-Base_torch_compile",
+        "model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+        "use_compile": true,
+        "short_rtf": 0.6868,
+        "medium_rtf": 0.6801,
+        "vram_peak_mib": 5825,
+        "speaker_sim_17b": 0.9743,
+        "asr_similarity": 1.0
+      },
+      {
+        "id": "0.6B-Base",
+        "model_id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+        "use_compile": false,
+        "short_rtf": 1.744,
+        "medium_rtf": 1.7437,
+        "vram_peak_mib": 5243,
+        "speaker_sim_17b": 0.9793,
+        "speaker_sim_native": 0.9809,
+        "asr_similarity": 1.0
+      }
+    ]
+  }
+}

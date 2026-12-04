@@ -93,6 +93,9 @@ class Qwen3TTSEngine:
         local_files_only: bool = True,
         identity_id: str | None = None,
         epoch_provider: Callable[[], int] | None = None,
+        compile_model: bool | None = None,
+        compile_mode: str | None = None,
+        max_new_tokens: int | None = None,
     ) -> None:
         resolved = settings or MilixitaSettings()
         raw_model_id = model_id or resolved.tts_model_id
@@ -102,11 +105,17 @@ class Qwen3TTSEngine:
         self.attn_implementation = attn_implementation
         self.local_files_only = local_files_only
         self.identity_id = identity_id or resolved.voice_identity
+        self.compile_model = resolved.tts_compile if compile_model is None else bool(compile_model)
+        self.compile_mode = compile_mode or resolved.tts_compile_mode
+        self.max_new_tokens = int(
+            resolved.tts_max_new_tokens if max_new_tokens is None else max_new_tokens
+        )
         self.ref_bank = ref_bank or StyleRefBank(settings=resolved)
         self.speaker_gate = speaker_gate or SpeakerIdentityGate()
         self._epoch_provider = epoch_provider
 
         self._model: Any = None
+        self._compiled: bool = False
         self._loaded_identity: str | None = None
         self._style_prompts: dict[VocalStyleId, Any] = {}
         self._anchor_embedding: np.ndarray | None = None
@@ -157,6 +166,22 @@ class Qwen3TTSEngine:
             attn_implementation=self.attn_implementation,
             local_files_only=self.local_files_only,
         )
+        if self.compile_model and device_map.startswith("cuda") and not self._compiled:
+            try:
+                talker = getattr(self._model.model, "talker", None)
+                if talker is not None and hasattr(talker, "model"):
+                    talker.model = torch.compile(
+                        talker.model, mode=self.compile_mode, fullgraph=False
+                    )
+                    code_pred = getattr(talker, "code_predictor", None)
+                    if code_pred is not None and hasattr(code_pred, "model"):
+                        code_pred.model = torch.compile(
+                            code_pred.model, mode=self.compile_mode, fullgraph=False
+                        )
+                    self._compiled = True
+                    logger.info("Qwen3-TTS compilado con torch.compile(mode=%s)", self.compile_mode)
+            except Exception as exc:
+                logger.warning("torch.compile no disponible para Qwen3-TTS, usando eager: %s", exc)
         return self._model
 
     def preload_voice_identity(self, identity_id: str) -> None:
@@ -225,6 +250,18 @@ class Qwen3TTSEngine:
 
         self._style_prompts = style_prompts
         self._loaded_identity = identity_id
+        if self._compiled:
+            try:
+                model.generate_voice_clone(
+                    text="Hola.",
+                    language="Spanish",
+                    voice_clone_prompt=anchor_prompt,
+                    temperature=0.7,
+                    top_p=0.9,
+                    max_new_tokens=min(48, self.max_new_tokens),
+                )
+            except Exception as exc:
+                logger.warning("Warmup compilado Qwen3-TTS falló: %s", exc)
         logger.info(
             "Identidad vocal '%s' precargada con %d estilos en RAM",
             identity_id,
@@ -243,6 +280,7 @@ class Qwen3TTSEngine:
             voice_clone_prompt=prompt,
             temperature=profile.temperature,
             top_p=profile.top_p,
+            max_new_tokens=self.max_new_tokens,
         )
         raw_wav = np.asarray(wavs[0], dtype=np.float32)
         wav_24k = _resample_if_needed(raw_wav, int(sr_out), TTS_SAMPLE_RATE)
