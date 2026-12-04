@@ -1,5 +1,11 @@
 """Subpaquete de audio e integración PipeWire de Milixita."""
 
+from milixita.audio.capture_local import (
+    AudioDeviceUnavailableError,
+    LocalAudioBridge,
+    LocalAudioDeviceConfig,
+    find_audio_device_index,
+)
 from milixita.audio.pipewire_aec import (
     AEC_CAPTURE_NODE,
     AEC_PLAYBACK_NODE,
@@ -17,21 +23,71 @@ from milixita.audio.pipewire_aec import (
     install_pipewire_aec_conf,
     parse_pactl_short,
 )
+from milixita.audio.ring_buffer import (
+    DEFAULT_FADE_MS,
+    DEFAULT_MAX_BUFFER_MS,
+    DEFAULT_OUTPUT_SAMPLE_RATE,
+    EpochAudioRingBuffer,
+    pcm16_rms_and_peak_db,
+)
+from milixita.audio.types import (
+    AudioFrame,
+    AudioTurnBuffer,
+    EchoMetrics,
+    VADDecision,
+    VADEvent,
+    VADEventType,
+)
+from milixita.audio.vad import (
+    EchoLeakageGuard,
+    EchoTailHoldoff,
+    FakeVADModel,
+    SileroVADWrapper,
+    VADModelProtocol,
+    VAD_FRAME_DURATION_MS,
+    VAD_FRAME_SAMPLES,
+    VAD_SAMPLE_RATE,
+    VoiceActivityPipeline,
+)
 
 __all__ = [
     "AEC_CAPTURE_NODE",
     "AEC_PLAYBACK_NODE",
     "AEC_SINK_NODE",
     "AEC_SOURCE_NODE",
+    "AudioDeviceUnavailableError",
+    "AudioFrame",
+    "AudioTurnBuffer",
+    "DEFAULT_FADE_MS",
     "DEFAULT_FIFINE_INPUT_TARGET",
     "DEFAULT_FIFINE_OUTPUT_TARGET",
+    "DEFAULT_MAX_BUFFER_MS",
+    "DEFAULT_OUTPUT_SAMPLE_RATE",
+    "EchoLeakageGuard",
+    "EchoMetrics",
+    "EchoTailHoldoff",
+    "EpochAudioRingBuffer",
+    "FakeVADModel",
+    "LocalAudioBridge",
+    "LocalAudioDeviceConfig",
     "PIPEWIRE_AEC_CONF_DEFAULT_PATH",
     "PipeWireAECStatus",
     "PipeWireNodeInfo",
+    "SileroVADWrapper",
+    "VADDecision",
+    "VADEvent",
+    "VADEventType",
+    "VADModelProtocol",
+    "VAD_FRAME_DURATION_MS",
+    "VAD_FRAME_SAMPLES",
+    "VAD_SAMPLE_RATE",
+    "VoiceActivityPipeline",
     "WEBRTC_AEC_ARGS",
+    "find_audio_device_index",
     "generate_pipewire_aec_conf",
     "inspect_pipewire_aec_status",
     "inspect_pipewire_aec_status_async",
     "install_pipewire_aec_conf",
     "parse_pactl_short",
+    "pcm16_rms_and_peak_db",
 ]
