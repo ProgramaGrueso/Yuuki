@@ -8,7 +8,32 @@ dependencies = [
     "psutil>=6.0.0",
     "numpy>=1.26.0,<2.3.0",
     "soundfile>=0.12.1",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "websockets>=14.0",
+    "pydantic>=2.8.0",
+    "pydantic-settings>=2.4.0",
+    "sqlite-vec>=0.1.6",
+    "aiosqlite>=0.20.0",
+    "sounddevice>=0.5.0",
 ]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[project.scripts]
+milixita-server = "milixita.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/milixita"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
 
 [build-system]
 requires = ["hatchling"]
