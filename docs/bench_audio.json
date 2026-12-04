@@ -1,0 +1,453 @@
+{
+  "timestamp_utc": "2026-12-04T16:22:20Z",
+  "python_executable": "/home/juang/projects/Milixita/.venv/bin/python",
+  "python_version": "3.12.13",
+  "reference_voice": {
+    "source_path": "/home/juang/.local/share/sh.voicebox.app/profiles/83ecfa00-8207-43db-b321-59ae63eb5635/30bf011c-3555-49c7-8115-1843ecf1efc6.wav",
+    "source_description": "Perfil sintético femenino en español 'Narradora Documental' (Voz mujer peruana sintética, Voicebox local)",
+    "output_path": "/home/juang/projects/Milixita/docs/samples/ref_maple_es.wav",
+    "ref_text": "¿Me puedes explicar un poquito? Eso es para el trabajo, estoy perdida, ¿me puede decir qué trabajos quedan?",
+    "acoustics": {
+      "duration_s": 6.75,
+      "sample_rate": 24000,
+      "rms_dbfs": -18.71,
+      "peak_dbfs": -2.0,
+      "voiced_fraction": 0.603,
+      "f0_median_hz": 226.0,
+      "spectral_centroid_hz": 1518.1
+    }
+  },
+  "vad": {
+    "model": "silero-vad==6.3 (silero_vad.onnx CPUExecutionProvider)",
+    "load_time_ms": 50.64,
+    "rss_before_mib": 803.42,
+    "rss_after_load_mib": 842.51,
+    "rss_peak_mib": 849.94,
+    "rss_delta_mib": 46.52,
+    "vram_delta_mib": -248,
+    "direct_480_samples_error": "ValueError: Input audio chunk is too short",
+    "chunks_30ms_reframed_480_to_512": {
+      "total_30ms_chunks": 1000,
+      "all_chunks_amortized": {
+        "count": 1000,
+        "mean_ms": 0.1764,
+        "median_ms": 0.1856,
+        "p95_ms": 0.2001,
+        "p99_ms": 0.2166,
+        "min_ms": 0.0047,
+        "max_ms": 0.2515
+      },
+      "chunks_triggering_onnx_step": {
+        "count": 937,
+        "mean_ms": 0.1879,
+        "median_ms": 0.1859,
+        "p95_ms": 0.2002,
+        "p99_ms": 0.2185,
+        "min_ms": 0.1711,
+        "max_ms": 0.2515
+      }
+    },
+    "chunks_32ms_direct_512": {
+      "count": 937,
+      "mean_ms": 0.1791,
+      "median_ms": 0.1768,
+      "p95_ms": 0.19,
+      "p99_ms": 0.1933,
+      "min_ms": 0.1724,
+      "max_ms": 0.2211
+    },
+    "speech_frames_detected_gt_0_5": 525,
+    "total_frames_evaluated": 937,
+    "max_speech_prob": 1.0,
+    "min_speech_prob": 0.0002
+  },
+  "stt": {
+    "gpu": {
+      "mode": "gpu",
+      "model_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+      "device": "cuda",
+      "compute_type": "int8_float16",
+      "cpu_threads": null,
+      "preloaded_cuda12_libs": [
+        "nvidia/cublas/lib/libcublasLt.so.12",
+        "nvidia/cublas/lib/libcublas.so.12",
+        "nvidia/cudnn/lib/libcudnn_ops.so.9",
+        "nvidia/cudnn/lib/libcudnn_cnn.so.9",
+        "nvidia/cudnn/lib/libcudnn.so.9"
+      ],
+      "load_time_ms": 1796.33,
+      "rss_before_mib": 350.9,
+      "rss_after_load_mib": 685.13,
+      "rss_peak_mib": 1066.96,
+      "rss_delta_mib": 716.06,
+      "vram_before_mib": 1249,
+      "vram_after_load_mib": 2454,
+      "vram_peak_mib": 2536,
+      "vram_delta_load_mib": 1205,
+      "vram_delta_peak_mib": 1287,
+      "warmup_run_ms": 345.74,
+      "steady_runs": {
+        "count": 5,
+        "mean_ms": 147.5842,
+        "median_ms": 148.0939,
+        "p95_ms": 152.1758,
+        "p99_ms": 152.9333,
+        "min_ms": 143.0884,
+        "max_ms": 153.1227
+      },
+      "transcription": "Hola Milixita, necesito revisar las notas de la reunión de mañana y confirmar el horario antes de las 10.",
+      "expected_text": "Hola Milixita, necesito revisar las notas de la reunión de mañana y confirmar el horario antes de las diez.",
+      "char_similarity": 0.9712,
+      "language_probability": 1.0
+    },
+    "cpu": {
+      "mode": "cpu",
+      "model_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+      "device": "cpu",
+      "compute_type": "int8",
+      "cpu_threads": 8,
+      "preloaded_cuda12_libs": [],
+      "load_time_ms": 1578.0,
+      "rss_before_mib": 140.25,
+      "rss_after_load_mib": 1044.3,
+      "rss_peak_mib": 1191.38,
+      "rss_delta_mib": 1051.13,
+      "vram_before_mib": 1249,
+      "vram_after_load_mib": 1249,
+      "vram_peak_mib": 1249,
+      "vram_delta_load_mib": 0,
+      "vram_delta_peak_mib": 0,
+      "warmup_run_ms": 3952.76,
+      "steady_runs": {
+        "count": 5,
+        "mean_ms": 3820.1364,
+        "median_ms": 3801.5613,
+        "p95_ms": 3933.9607,
+        "p99_ms": 3946.7701,
+        "min_ms": 3733.2031,
+        "max_ms": 3949.9725
+      },
+      "transcription": "Hola Milixita, necesito revisar las notas de la reunión de mañana y confirmar el horario antes de las 10.",
+      "expected_text": "Hola Milixita, necesito revisar las notas de la reunión de mañana y confirmar el horario antes de las diez.",
+      "char_similarity": 0.9712,
+      "language_probability": 1.0
+    },
+    "recommended_mode": "gpu"
+  },
+  "tts": {
+    "qwen3_tts": {
+      "model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "dtype": "bfloat16",
+      "attn_implementation": "sdpa",
+      "streaming_native_audio_chunks": false,
+      "streaming_note": "qwen-tts==0.1.1 generate_voice_clone() no expone stream de chunks de audio; TTFA de una unidad equivale al tiempo de síntesis de la primera cláusula.",
+      "load_time_s": 3.105,
+      "prompt_build_ms": 1107.81,
+      "rss_before_mib": 1103.86,
+      "rss_after_load_mib": 1518.43,
+      "rss_peak_mib": 2731.96,
+      "vram_before_mib": 1178,
+      "vram_after_load_mib": 5559,
+      "vram_peak_mib": 7004,
+      "vram_delta_load_mib": 4381,
+      "vram_delta_peak_mib": 5826,
+      "torch_allocated_mib": 4038.8,
+      "torch_max_allocated_mib": 4641.8,
+      "stt_probe_generated": {
+        "path": "/home/juang/projects/Milixita/docs/samples/stt_probe_es.wav",
+        "expected_text": "Hola Milixita, necesito revisar las notas de la reunión de mañana y confirmar el horario antes de las diez.",
+        "warmup_synth_ms": 11029.61,
+        "acoustics": {
+          "duration_s": 6.24,
+          "sample_rate": 16000,
+          "rms_dbfs": -23.74,
+          "peak_dbfs": -5.48,
+          "voiced_fraction": 0.811,
+          "f0_median_hz": 209.7,
+          "spectral_centroid_hz": 1184.7
+        }
+      },
+      "short_clause_ttfa": {
+        "text": "Claro, dame un segundo para revisarlo.",
+        "synth_ms": 6339.91,
+        "audio_duration_s": 3.6,
+        "rtf": 1.7611
+      },
+      "samples": {
+        "normal": {
+          "label": "normal",
+          "path": "/home/juang/projects/Milixita/docs/samples/sample_normal.wav",
+          "synth_ms": 12313.79,
+          "audio_duration_s": 7.12,
+          "rtf": 1.7295,
+          "speaker_cosine_sim": 0.9586,
+          "acoustics": {
+            "duration_s": 7.12,
+            "sample_rate": 24000,
+            "rms_dbfs": -20.63,
+            "peak_dbfs": -3.4,
+            "voiced_fraction": 0.731,
+            "f0_median_hz": 192.8,
+            "spectral_centroid_hz": 1564.9
+          },
+          "asr_roundtrip": {
+            "expected_text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+            "transcribed_text": "Hola, qué alegría escucharte de nuevo. Hoy podemos organizar tus pendientes con calma para que avances sin estrés.",
+            "char_similarity": 1.0,
+            "lang_prob": 1.0
+          }
+        },
+        "susurro_raw": {
+          "label": "susurro_raw (Base + ref modal, sin DSP)",
+          "path": "/home/juang/projects/Milixita/docs/samples/sample_susurro_raw.wav",
+          "synth_ms": 10312.39,
+          "audio_duration_s": 5.92,
+          "rtf": 1.742,
+          "speaker_cosine_sim": 0.9799,
+          "acoustics": {
+            "duration_s": 5.92,
+            "sample_rate": 24000,
+            "rms_dbfs": -22.99,
+            "peak_dbfs": -5.24,
+            "voiced_fraction": 0.694,
+            "f0_median_hz": 215.8,
+            "spectral_centroid_hz": 1465.9
+          },
+          "asr_roundtrip": {
+            "expected_text": "Escúchame bajito, acércate un poco más que ya todos están descansando y no quiero hacer ruido.",
+            "transcribed_text": "escúchame bajito acércate un poco más que ya todos están descansando y no quiero hacer ruido",
+            "char_similarity": 1.0,
+            "lang_prob": 1.0
+          }
+        },
+        "susurro_from_whisper_ref": {
+          "label": "susurro_from_whisper_ref (Base + ref DSP susurrada)",
+          "path": "/home/juang/projects/Milixita/docs/samples/sample_susurro_from_whisper_ref.wav",
+          "synth_ms": 24349.86,
+          "audio_duration_s": 13.68,
+          "rtf": 1.78,
+          "speaker_cosine_sim": 0.9191,
+          "acoustics": {
+            "duration_s": 13.68,
+            "sample_rate": 24000,
+            "rms_dbfs": -38.02,
+            "peak_dbfs": -20.12,
+            "voiced_fraction": 0.618,
+            "f0_median_hz": 236.7,
+            "spectral_centroid_hz": 3162.1
+          },
+          "asr_roundtrip": {
+            "expected_text": "Escúchame bajito, acércate un poco más que ya todos están descansando y no quiero hacer ruido.",
+            "transcribed_text": "¿Me puedes explicar un poquito? Eso es para el trabajo. Estoy perdida. ¿Me puede decir qué trabajos quedan? Escúchame bajito. Acércate un poco más que ya todos están descansando y no quiero hacer ruido.",
+            "char_similarity": 0.6434,
+            "lang_prob": 1.0
+          }
+        },
+        "susurro_final_dsp": {
+          "label": "susurro (Base + cadena DSP susurro)",
+          "path": "/home/juang/projects/Milixita/docs/samples/sample_susurro.wav",
+          "synth_ms": 10312.39,
+          "audio_duration_s": 5.92,
+          "rtf": 1.742,
+          "speaker_cosine_sim": 0.9612,
+          "acoustics": {
+            "duration_s": 5.92,
+            "sample_rate": 24000,
+            "rms_dbfs": -32.68,
+            "peak_dbfs": -14.3,
+            "voiced_fraction": 0.701,
+            "f0_median_hz": 215.8,
+            "spectral_centroid_hz": 1583.8
+          },
+          "asr_roundtrip": {
+            "expected_text": "Escúchame bajito, acércate un poco más que ya todos están descansando y no quiero hacer ruido.",
+            "transcribed_text": "escúchame bajito acércate un poco más que ya todos están descansando y no quiero hacer ruido",
+            "char_similarity": 1.0,
+            "lang_prob": 1.0
+          }
+        },
+        "sensual": {
+          "label": "sensual (Base + calidez sutil DSP)",
+          "path": "/home/juang/projects/Milixita/docs/samples/sample_sensual.wav",
+          "synth_ms": 11663.56,
+          "audio_duration_s": 6.64,
+          "rtf": 1.7566,
+          "speaker_cosine_sim": 0.9511,
+          "acoustics": {
+            "duration_s": 6.64,
+            "sample_rate": 24000,
+            "rms_dbfs": -36.28,
+            "peak_dbfs": -16.0,
+            "voiced_fraction": 0.875,
+            "f0_median_hz": 193.4,
+            "spectral_centroid_hz": 1297.3
+          },
+          "asr_roundtrip": {
+            "expected_text": "Quédate aquí conmigo un momento, respira despacio y déjame cuidarte esta noche con toda mi atención.",
+            "transcribed_text": "Quédate aquí conmigo un momento, respira despacio y déjame cuidarte esta noche con toda mi atención.",
+            "char_similarity": 1.0,
+            "lang_prob": 1.0
+          }
+        }
+      },
+      "ref_whisper_dsp_cos_sim": 0.8613
+    },
+    "chatterbox_status": {
+      "tested_resolution": "uv pip install --dry-run qwen-tts chatterbox-tts",
+      "conflict": "Incompatible en el mismo venv Python 3.12: qwen-tts==0.1.1 exige transformers==4.57.3, mientras chatterbox-tts<=0.1.6 exige transformers==4.46.3 y chatterbox-tts>=0.1.7 exige transformers==5.2.0 (además de fijar torch==2.6.0).",
+      "cache_state": "/home/juang/.cache/huggingface/hub/models--ResembleAI--chatterbox incompleto: solo contiene conds.pt (105 KB) y s3gen.safetensors (1008 MB); faltan ve.safetensors, t3_cfg.safetensors, tokenizer.json y t3_mtl23ls_v2.safetensors (requerido para español)."
+    }
+  },
+  "embeddings": {
+    "model_id": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "device": "cpu",
+    "local_files_only": true,
+    "embedding_dim": 384,
+    "load_time_ms": 1329.82,
+    "rss_before_mib": 1027.47,
+    "rss_after_load_mib": 1341.37,
+    "rss_peak_mib": 1440.71,
+    "rss_delta_mib": 413.24,
+    "vram_delta_mib": 0,
+    "single_sentence_50_runs": {
+      "count": 50,
+      "mean_ms": 11.4499,
+      "median_ms": 10.337,
+      "p95_ms": 16.3398,
+      "p99_ms": 29.8407,
+      "min_ms": 8.9311,
+      "max_ms": 39.3646
+    },
+    "batch_10_sentences_ms": 27.8,
+    "batch_shape": [
+      10,
+      384
+    ],
+    "semantic_cosine_related": 0.5745,
+    "semantic_cosine_unrelated": 0.2154
+  },
+  "coexistence": {
+    "stt_mode": "gpu",
+    "llama_command": "/mnt/Datos/llama-qwen4/build/bin/llama-server -m /home/juang/llm/qwen4-35b-a3b/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --host 127.0.0.1 --port 18081 -ngl 999 --cpu-moe --moe-cache-mib 4096 -fa on -c 16384 -ctk q8_0 -ctv q8_0 -t 8 --reasoning off",
+    "llm_startup_s": 5.662,
+    "audio_stack_load_s": 7.829,
+    "memory_snapshots": {
+      "baseline": {
+        "gpu": {
+          "used_mib": 1212,
+          "free_mib": 14761,
+          "total_mib": 16376
+        },
+        "ram": {
+          "mem_total_mib": 64199,
+          "mem_used_mib": 12839,
+          "mem_free_mib": 5287,
+          "mem_available_mib": 51359,
+          "swap_total_mib": 64198,
+          "swap_used_mib": 1706
+        }
+      },
+      "after_llm_load": {
+        "gpu": {
+          "used_mib": 8839,
+          "free_mib": 7134,
+          "total_mib": 16376
+        },
+        "ram": {
+          "mem_total_mib": 64199,
+          "mem_used_mib": 13122,
+          "mem_free_mib": 1223,
+          "mem_available_mib": 51076,
+          "swap_total_mib": 64198,
+          "swap_used_mib": 1706
+        },
+        "llama_rss_mib": 23909.97
+      },
+      "all_models_loaded": {
+        "gpu": {
+          "used_mib": 14270,
+          "free_mib": 1703,
+          "total_mib": 16376
+        },
+        "ram": {
+          "mem_total_mib": 64199,
+          "mem_used_mib": 15012,
+          "mem_free_mib": 1005,
+          "mem_available_mib": 49186,
+          "swap_total_mib": 64198,
+          "swap_used_mib": 1720
+        },
+        "llama_rss_mib": 23909.97,
+        "python_rss_mib": 27223.96
+      },
+      "after_e2e_turn": {
+        "gpu": {
+          "used_mib": 14792,
+          "free_mib": 1181,
+          "total_mib": 16376
+        },
+        "ram": {
+          "mem_total_mib": 64199,
+          "mem_used_mib": 15794,
+          "mem_free_mib": 6546,
+          "mem_available_mib": 48404,
+          "swap_total_mib": 64198,
+          "swap_used_mib": 1724
+        },
+        "llama_rss_mib": 24467.42,
+        "python_rss_mib": 28244.11
+      }
+    },
+    "monitor_peaks": {
+      "samples_count": 55,
+      "vram_peak_used_mib": 14686,
+      "vram_min_free_mib": 1287,
+      "ram_peak_used_mib": 15804,
+      "ram_peak_used_gib": 15.43,
+      "swap_peak_used_mib": 1724,
+      "swap_delta_mib": 18,
+      "target_vram_lt_15000_mib": true,
+      "target_ram_lt_48_gib": true
+    },
+    "e2e_turn": {
+      "vad_scan_ms": 35.2,
+      "vad_max_prob": 1.0,
+      "stt_ms": 276.96,
+      "stt_transcription": "Hola Milixita, necesito revisar las notas de la reunión de mañana y confirmar el horario antes de las 10.",
+      "embeddings_ms": 49.36,
+      "embeddings_shape": [
+        1,
+        384
+      ],
+      "llm": {
+        "response_text": "¡Hola! Claro, te ayudo con eso. Pero no tengo acceso a tus notas ni calendario, así que necesitaría que me compartas la info. ¿Me pasas los detalles? 😊",
+        "ttft_ms": 1488.61,
+        "total_ms": 2226.15,
+        "prompt_per_second": 56.94,
+        "predicted_per_second": 55.53,
+        "predicted_n": 42
+      },
+      "tts_clause_text": "¡Hola! Claro, te ayudo con eso.",
+      "tts_synth_ms": 6768.96,
+      "tts_audio_duration_s": 3.68,
+      "tts_rtf": 1.8394,
+      "total_pipeline_wall_ms": 9357.49
+    }
+  },
+  "coexistence_cpu_fallback": null,
+  "post_cleanup": {
+    "gpu": {
+      "used_mib": 1212,
+      "free_mib": 14761,
+      "total_mib": 16376
+    },
+    "ram": {
+      "mem_total_mib": 64199,
+      "mem_used_mib": 11900,
+      "mem_free_mib": 10338,
+      "mem_available_mib": 52298,
+      "swap_total_mib": 64198,
+      "swap_used_mib": 1724
+    }
+  }
+}
