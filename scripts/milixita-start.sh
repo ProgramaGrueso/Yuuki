@@ -1,12 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="/home/juang/projects/Milixita"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVER_BIN="${ROOT_DIR}/.venv/bin/milixita-server"
 PYTHON_BIN="${ROOT_DIR}/.venv/bin/python"
 UI_BIN="${ROOT_DIR}/ui/target/release/milixita-ui"
 HOST="127.0.0.1"
 PORT="8765"
+
+if [[ -f "${ROOT_DIR}/.env" ]]; then
+    while IFS= read -r raw_line || [[ -n "$raw_line" ]]; do
+        line="${raw_line#"${raw_line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        [[ -z "$line" || "$line" == \#* ]] && continue
+        [[ "$line" == export\ * ]] && line="${line#export }"
+        if [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+            key="${BASH_REMATCH[1]}"
+            val="${BASH_REMATCH[2]}"
+            val="${val#"${val%%[![:space:]]*}"}"
+            val="${val%"${val##*[![:space:]]}"}"
+            if [[ "$val" =~ ^\"(.*)\"$ || "$val" =~ ^\'(.*)\'$ ]]; then
+                val="${BASH_REMATCH[1]}"
+            fi
+            if [[ -z "${!key+x}" ]]; then
+                export "${key}=${val}"
+            fi
+        fi
+    done < "${ROOT_DIR}/.env"
+fi
 
 SERVER_ARGS=()
 UI_ARGS=()
@@ -20,6 +41,10 @@ Opciones:
   --vram-mode completo|margen_ampliado
                                    Perfil de presupuesto VRAM para llama-server.
   --no-llama-supervisor            No inicia ni supervisa llama-server.
+  --llm-provider local|deepseek|openai_compat
+                                   Selecciona el proveedor LLM (por defecto local).
+  --llm-model MODELO               Nombre del modelo para /chat/completions.
+  --llm-base-url URL               URL base para proveedor OpenAI-compatible.
   --no-audio                       Inicia milixita-ui en modo texto sin PipeWire.
   --help, -h                       Muestra esta ayuda y finaliza.
 EOF
@@ -62,6 +87,59 @@ while [[ $# -gt 0 ]]; do
             ;;
         --no-llama-supervisor)
             SERVER_ARGS+=("--no-llama-supervisor")
+            shift
+            ;;
+        --llm-provider)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --llm-provider requiere un valor (local, deepseek u openai_compat)." >&2
+                exit 2
+            fi
+            case "$2" in
+                local|deepseek|openai_compat)
+                    SERVER_ARGS+=("--llm-provider" "$2")
+                    ;;
+                *)
+                    echo "Error: valor inválido para --llm-provider: '$2' (use local, deepseek u openai_compat)." >&2
+                    exit 2
+                    ;;
+            esac
+            shift 2
+            ;;
+        --llm-provider=*)
+            LLM_PROVIDER_VAL="${1#--llm-provider=}"
+            case "$LLM_PROVIDER_VAL" in
+                local|deepseek|openai_compat)
+                    SERVER_ARGS+=("--llm-provider" "$LLM_PROVIDER_VAL")
+                    ;;
+                *)
+                    echo "Error: valor inválido para --llm-provider: '$LLM_PROVIDER_VAL' (use local, deepseek u openai_compat)." >&2
+                    exit 2
+                    ;;
+            esac
+            shift
+            ;;
+        --llm-model)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --llm-model requiere un valor." >&2
+                exit 2
+            fi
+            SERVER_ARGS+=("--llm-model" "$2")
+            shift 2
+            ;;
+        --llm-model=*)
+            SERVER_ARGS+=("--llm-model" "${1#--llm-model=}")
+            shift
+            ;;
+        --llm-base-url)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --llm-base-url requiere una URL." >&2
+                exit 2
+            fi
+            SERVER_ARGS+=("--llm-base-url" "$2")
+            shift 2
+            ;;
+        --llm-base-url=*)
+            SERVER_ARGS+=("--llm-base-url" "${1#--llm-base-url=}")
             shift
             ;;
         --no-audio)

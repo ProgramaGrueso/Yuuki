@@ -44,14 +44,28 @@ class LlamaServerClient:
         base_url: str | None = None,
         *,
         settings: MilixitaSettings | None = None,
-        model_name: str = "qwen4-35b-a3b",
+        model_name: str | None = None,
+        api_key: str | None = None,
+        send_llama_extras: bool | None = None,
         timeout_s: float = 120.0,
         connect_timeout_s: float = 5.0,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         resolved_settings = settings or MilixitaSettings()
-        self.base_url = (base_url or resolved_settings.llama_base_url).rstrip("/")
-        self.model_name = model_name
+        self.base_url = (base_url or resolved_settings.effective_llm_base_url).rstrip("/")
+        resolved_model = model_name.strip() if isinstance(model_name, str) and model_name.strip() else None
+        self.model_name = resolved_model or resolved_settings.effective_llm_model
+        resolved_api_key = api_key if api_key is not None else resolved_settings.effective_llm_api_key
+        self._api_key: str | None = (
+            resolved_api_key.strip()
+            if isinstance(resolved_api_key, str) and resolved_api_key.strip()
+            else None
+        )
+        self.send_llama_extras: bool = (
+            resolved_settings.is_local_llm
+            if send_llama_extras is None
+            else bool(send_llama_extras)
+        )
         self.timeout = httpx.Timeout(
             timeout=timeout_s,
             connect=connect_timeout_s,
@@ -62,6 +76,18 @@ class LlamaServerClient:
         self._external_client = client
         self._owned_client: httpx.AsyncClient | None = None
         self.last_stream_stats: StreamStats | None = None
+
+    def _chat_completions_url(self) -> str:
+        """Devuelve la URL de chat completions evitando duplicar `/v1`."""
+        if self.base_url.endswith("/v1"):
+            return f"{self.base_url}/chat/completions"
+        return f"{self.base_url}/v1/chat/completions"
+
+    def _request_headers(self) -> dict[str, str]:
+        """Construye cabeceras HTTP opcionales sin exponer credenciales en logs."""
+        if self._api_key:
+            return {"Authorization": f"Bearer {self._api_key}"}
+        return {}
 
     def _get_client(self) -> httpx.AsyncClient:
         if self._external_client is not None:
@@ -134,9 +160,10 @@ class LlamaServerClient:
             "messages": messages,
             "stream": True,
             "temperature": temperature,
-            "id_slot": slot_id,
-            "cache_prompt": cache_prompt,
         }
+        if self.send_llama_extras:
+            payload["id_slot"] = slot_id
+            payload["cache_prompt"] = cache_prompt
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
         if top_p is not None:
@@ -145,8 +172,9 @@ class LlamaServerClient:
             payload.update(extra_body)
 
         client = self._get_client()
-        url = f"{self.base_url}/v1/chat/completions"
-        request = client.build_request("POST", url, json=payload)
+        url = self._chat_completions_url()
+        headers = self._request_headers()
+        request = client.build_request("POST", url, json=payload, headers=headers)
 
         response: httpx.Response | None = None
         cancel_wait_task: asyncio.Task[bool] | None = None
@@ -296,9 +324,10 @@ class LlamaServerClient:
             "messages": messages,
             "stream": False,
             "temperature": temperature,
-            "id_slot": slot_id,
-            "cache_prompt": cache_prompt,
         }
+        if self.send_llama_extras:
+            payload["id_slot"] = slot_id
+            payload["cache_prompt"] = cache_prompt
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
         if top_p is not None:
@@ -309,12 +338,13 @@ class LlamaServerClient:
             payload.update(extra_body)
 
         client = self._get_client()
-        url = f"{self.base_url}/v1/chat/completions"
+        url = self._chat_completions_url()
+        headers = self._request_headers()
 
         if cancel_event is None:
-            response = await client.post(url, json=payload)
+            response = await client.post(url, json=payload, headers=headers)
         else:
-            post_task = asyncio.create_task(client.post(url, json=payload))
+            post_task = asyncio.create_task(client.post(url, json=payload, headers=headers))
             cancel_task = asyncio.create_task(cancel_event.wait())
             try:
                 done, _ = await asyncio.wait(

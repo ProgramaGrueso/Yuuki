@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Benchmark reproducible del stack de audio y coexistencia para Milixita (Fase 0 / F0.3).
 
-Evalúa en /home/juang/projects/Milixita/.venv (Python 3.12):
+Evalúa en `.venv` (Python 3.12):
 1. Silero VAD v5/v6 (CPU ONNX): latencia media y p95 por chunk de 30 ms (480 muestras)
    mediante re-encuadre ring-buffer a 512 muestras y en llamada directa 512 (32 ms), + RAM.
 2. STT (faster-whisper-large-v3-turbo, language="es", beam_size=1): GPU (int8_float16)
@@ -38,16 +38,13 @@ import psutil
 import soundfile as sf
 from scipy.signal import butter, iirpeak, lfilter, sosfilt
 
-REPO_ROOT = Path("/home/juang/projects/Milixita")
+REPO_ROOT = Path(__file__).resolve().parents[1]
 DOCS_DIR = REPO_ROOT / "docs"
 SAMPLES_DIR = DOCS_DIR / "samples"
 OUT_JSON = DOCS_DIR / "bench_audio.json"
 
-LLAMA_SERVER_BIN = "/mnt/Datos/llama-qwen4/build/bin/llama-server"
-LLAMA_MODEL_PATH = (
-    "/home/juang/llm/qwen4-35b-a3b/UD-Q4_K_XL/"
-    "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
-)
+LLAMA_SERVER_BIN = os.environ.get("MILIXITA_LLAMA_SERVER_BIN", "llama-server")
+LLAMA_MODEL_PATH = os.environ.get("MILIXITA_LLM_MODEL_PATH", "models/model.gguf")
 LLAMA_HOST = "127.0.0.1"
 LLAMA_PORT = 18081
 LLAMA_PROFILE_E_ARGS = [
@@ -63,9 +60,7 @@ LLAMA_PROFILE_E_ARGS = [
 ]
 
 VOICEBOX_REF_SRC = Path(
-    "/home/juang/.local/share/sh.voicebox.app/profiles/"
-    "83ecfa00-8207-43db-b321-59ae63eb5635/"
-    "30bf011c-3555-49c7-8115-1843ecf1efc6.wav"
+    os.environ.get("YUUKI_VOICE_REF_WAV", str(SAMPLES_DIR / "ref_maple_es.wav"))
 )
 REF_MAPLE_WAV = SAMPLES_DIR / "ref_maple_es.wav"
 REF_MAPLE_TEXT = (
@@ -1210,7 +1205,7 @@ def main() -> int:
                     "(además de fijar torch==2.6.0)."
                 ),
                 "cache_state": (
-                    "/home/juang/.cache/huggingface/hub/models--ResembleAI--chatterbox "
+                    "~/.cache/huggingface/hub/models--ResembleAI--chatterbox "
                     "incompleto: solo contiene conds.pt (105 KB) y s3gen.safetensors (1008 MB); "
                     "faltan ve.safetensors, t3_cfg.safetensors, tokenizer.json y "
                     "t3_mtl23ls_v2.safetensors (requerido para español)."

@@ -20,3 +20,7 @@ node_modules/
 dist/
 *.tmp
 .DS_Store
+
+# Variables de entorno locales (nunca subir claves API ni rutas personales)
+.env
+.env.local

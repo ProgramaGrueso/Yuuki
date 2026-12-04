@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="/home/juang/projects/Milixita"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON_BIN="${ROOT_DIR}/.venv/bin/python"
 CHECK_GPU_SCRIPT="${ROOT_DIR}/scripts/check_gpu_free.py"
 BENCH_TTS_SCRIPT="${ROOT_DIR}/scripts/bench_tts_optim.py"

@@ -41,14 +41,20 @@ def test_package_version() -> None:
     assert __version__ == "0.1.0"
 
 
-def test_build_llama_command_completo_vs_margen_ampliado() -> None:
+def test_build_llama_command_completo_vs_margen_ampliado(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("MILIXITA_LLAMA_SERVER_BIN", raising=False)
+    monkeypatch.delenv("MILIXITA_LLM_MODEL_PATH", raising=False)
+
     completo = MilixitaSettings(vram_mode="completo")
     assert completo.effective_moe_cache_mib == 4096
+    assert completo.project_root == Path(__file__).resolve().parents[2]
     cmd_completo = completo.build_llama_command()
     assert cmd_completo == [
-        "/mnt/Datos/llama-qwen4/build/bin/llama-server",
+        "llama-server",
         "-m",
-        "/home/juang/llm/qwen4-35b-a3b/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+        "models/model.gguf",
         "--host",
         "127.0.0.1",
         "--port",
@@ -74,6 +80,14 @@ def test_build_llama_command_completo_vs_margen_ampliado() -> None:
         "off",
     ]
 
+    override = MilixitaSettings(
+        llama_server_bin="/opt/bin/llama-server",
+        llm_model_path="/models/qwen.gguf",
+    )
+    cmd_override = override.build_llama_command()
+    assert cmd_override[0] == "/opt/bin/llama-server"
+    assert cmd_override[2] == "/models/qwen.gguf"
+
     margen = MilixitaSettings(vram_mode="margen_ampliado")
     assert margen.effective_moe_cache_mib == 2048
     cmd_margen = margen.build_llama_command()
@@ -85,6 +99,40 @@ def test_build_llama_command_completo_vs_margen_ampliado() -> None:
 
     custom = MilixitaSettings(vram_mode="completo", moe_cache_mib=1024)
     assert custom.effective_moe_cache_mib == 1024
+
+
+def test_llm_provider_settings_and_secret_safety(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("MILIXITA_LLM_API_KEY", raising=False)
+
+    local = MilixitaSettings()
+    assert local.is_local_llm is True
+    assert local.effective_llm_base_url == "http://127.0.0.1:18081"
+    assert local.effective_llm_model == "qwen4-35b-a3b"
+    assert local.effective_llm_api_key is None
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-deepseek-test-12345")
+    ds = MilixitaSettings(llm_provider="deepseek")
+    assert ds.is_local_llm is False
+    assert ds.effective_llm_base_url == "https://api.deepseek.com"
+    assert ds.effective_llm_model == "deepseek-chat"
+    assert ds.effective_llm_api_key == "sk-deepseek-test-12345"
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-openai-test-67890")
+    compat = MilixitaSettings(
+        llm_provider="openai_compat",
+        llm_base_url="https://api.example.com/v1/",
+        llm_model="mi-modelo-es",
+        llm_api_key="sk-override-secret",
+    )
+    assert compat.is_local_llm is False
+    assert compat.effective_llm_base_url == "https://api.example.com/v1"
+    assert compat.effective_llm_model == "mi-modelo-es"
+    assert compat.effective_llm_api_key == "sk-override-secret"
+    assert "sk-override-secret" not in repr(compat)
 
 
 def test_derived_paths_from_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

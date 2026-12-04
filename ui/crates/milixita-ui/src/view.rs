@@ -332,7 +332,7 @@ fn view_conversation_tab(state: &AppState) -> Element<'_, Message> {
             container(
                 column![
                     text(format!(
-                        "Maple · {} (respondiendo...)",
+                        "Yuuki · {} (respondiendo...)",
                         state.vocal_style.display_name_es()
                     ))
                     .size(12)
@@ -354,7 +354,7 @@ fn view_conversation_tab(state: &AppState) -> Element<'_, Message> {
 
     let composer = row![
         text_input(
-            "Escribe un mensaje para Maple en español...",
+            "Escribe un mensaje para Yuuki en español...",
             &state.chat_input
         )
         .on_input(Message::ChatInputChanged)
@@ -645,7 +645,7 @@ fn view_sidebar(state: &AppState) -> Element<'_, Message> {
             text("Identidad vocal fija").size(15),
             container(
                 column![
-                    text("Maple · Español (identidad constante)").size(14),
+                    text("Yuuki · Español (identidad constante)").size(14),
                     text(format!("Perfil: {}", state.voice_identity)).size(11),
                 ]
                 .spacing(2),

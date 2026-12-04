@@ -25,7 +25,7 @@ from milixita.tts.styles import (
 )
 
 
-ANCHOR_WAV = Path("/home/juang/projects/Milixita/docs/samples/ref_maple_es.wav")
+ANCHOR_WAV = Path(__file__).resolve().parents[2] / "docs" / "samples" / "ref_maple_es.wav"
 
 
 def test_all_10_styles_registered_and_ref_bank_resolves_to_anchor(tmp_path: Path) -> None:

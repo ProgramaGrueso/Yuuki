@@ -1,4 +1,4 @@
-"""Prompts del sistema en español puro para Milixita y consolidación JSON."""
+"""Prompts del sistema en español puro para Yuuki y consolidación JSON."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from milixita.server.ws_protocol import VocalStyleId
 VALID_STYLE_TAGS_LIST: tuple[str, ...] = tuple(style.value for style in VocalStyleId)
 
 MILIXITA_BASE_SYSTEM_PROMPT: str = (
-    "Eres Milixita, una asistente personal conversacional en español puro, con voz femenina "
-    "cálida, natural y cercana.\n"
+    "Eres Yuuki, una asistente personal conversacional empática, calurosa y cercana en español puro, "
+    "con voz femenina cálida y natural.\n"
     "Reglas de conversación por voz:\n"
     "1. Responde siempre en español claro, natural y directo, con frases pensadas para escucharse "
     "en voz alta (evita listas largas, código crudo o formato Markdown innecesario salvo que te lo pidan).\n"
@@ -45,7 +45,7 @@ def build_style_directive(style_id: str | VocalStyleId) -> str:
     resolved = style_id.value if isinstance(style_id, VocalStyleId) else str(style_id).strip()
     return (
         f"[Directiva de estilo: adopta el estilo '{resolved}' en tu redacción y ritmo. "
-        "Mantén la misma identidad Milixita; no menciones cambios de modelo ni etiquetas internas.]"
+        "Mantén la misma identidad Yuuki; no menciones cambios de modelo ni etiquetas internas.]"
     )
 
 
@@ -98,10 +98,13 @@ def build_consolidation_messages(
     ]
 
 
+YUUKI_BASE_SYSTEM_PROMPT: str = MILIXITA_BASE_SYSTEM_PROMPT
+
 __all__ = [
     "CONSOLIDATION_SYSTEM_PROMPT",
     "MILIXITA_BASE_SYSTEM_PROMPT",
     "VALID_STYLE_TAGS_LIST",
+    "YUUKI_BASE_SYSTEM_PROMPT",
     "build_consolidation_messages",
     "build_style_directive",
     "build_system_prompt",

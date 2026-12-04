@@ -124,7 +124,7 @@ async def test_full_pipeline_ws_e2e(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     sock, port = _bind_free_loopback_socket()
     token = "milixita-e2e-secret-token-256bit"
     settings = MilixitaSettings(
-        project_root=Path("/home/juang/projects/Milixita"),
+        project_root=Path(__file__).resolve().parents[2],
         data_dir=tmp_path / "data",
         db_path=tmp_path / "data" / "milixita_e2e.db",
         ws_host="127.0.0.1",

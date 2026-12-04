@@ -23,12 +23,9 @@ from typing import Any
 import httpx
 import psutil
 
-DEFAULT_SERVER_BIN = "/mnt/Datos/llama-qwen4/build/bin/llama-server"
+DEFAULT_SERVER_BIN = os.environ.get("MILIXITA_LLAMA_SERVER_BIN", "llama-server")
 SYSTEM_SERVER_BIN = "/usr/bin/llama-server"
-DEFAULT_MODEL = (
-    "/home/juang/llm/qwen4-35b-a3b/UD-Q4_K_XL/"
-    "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
-)
+DEFAULT_MODEL = os.environ.get("MILIXITA_LLM_MODEL_PATH", "models/model.gguf")
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 18081
 

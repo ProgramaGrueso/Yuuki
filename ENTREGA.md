@@ -1,8 +1,8 @@
-# Entrega Final — Proyecto Milixita (Fases 0 a 7)
+# Entrega Final — Proyecto Yuuki (Milixita, Fases 0 a 7 + Publicación)
 
 - **Fecha:** 2026-12-04
-- **Repositorio:** `/home/juang/projects/Milixita` (rama `main`)
-- **Estado:** Todas las fases (0 a 7), optimización TTS en GPU, validación E2E real en GPU, compilación Rust `--release`, auditoría interna QA y revisión cruzada externa completadas y verificadas.
+- **Repositorio:** `ProgramaGrueso/Yuuki` (rama `main`)
+- **Estado:** Fases 0 a 7, corrección de truncado TTS en ring buffer/WS, identidad visible **Yuuki**, portabilidad de configuración (`.env.example`), soporte opcional de proveedores externos (`deepseek` / `openai_compat`) y `README.md` completados y verificados.
 
 ---
 
@@ -24,21 +24,21 @@
 ## 2. Evidencia de pruebas y comandos ejecutados (después de las últimas ediciones)
 
 ### 2.1 Suite Python completa (`0 % GPU`)
-Comando: `/home/juang/projects/Milixita/.venv/bin/pytest -v`
+Comando: `.venv/bin/pytest -v`
 ```text
-============================= 98 passed in 10.43s ==============================
+============================= 105 passed in 10.17s ==============================
 ```
-Incluye pruebas unitarias de códec `MLX1`, configuración, FSM/epoch/barge-in (`< 120 ms` asyncio, fade `5 ms`), Silero VAD ONNX real en CPU (`512` muestras), `SpanishClauseChunker`, los 10 estilos de `StyleIntentDetector` y DSP, `HybridRetriever` RRF, `ContextBudgetGuard`, persistencia SQLite WAL + `MiniLMEmbedder` real offline en CPU, delegación no bloqueante, WebSockets reales con Uvicorn (`test_full_pipeline_ws.py`), y regresiones de QA (`test_qa_regressions.py`: lock CUDA en TTS, semáforo del broker, escape `LIKE`, rechazo `Origin` externo `1008` y rate-limit de errores `MLX1`).
+Incluye pruebas unitarias de códec `MLX1`, configuración portable y proveedores LLM (`test_config.py`, `test_external_llm_provider.py`), FSM/epoch/barge-in (`< 120 ms` asyncio, fade `5 ms`), Silero VAD ONNX real en CPU (`512` muestras), `SpanishClauseChunker`, los 10 estilos de `StyleIntentDetector` y DSP, `HybridRetriever` RRF, `ContextBudgetGuard`, persistencia SQLite WAL + `MiniLMEmbedder` real offline en CPU, delegación no bloqueante, WebSockets reales con Uvicorn (`test_full_pipeline_ws.py`), y regresiones de QA (`test_qa_regressions.py`: lock CUDA en TTS, semáforo del broker, escape `LIKE`, rechazo `Origin` externo `1008` y rate-limit de errores `MLX1`).
 
 ### 2.2 Workspace Rust (`milixita-audio`, `milixita-proto`, `milixita-ui`)
 Comandos ejecutados tras las últimas ediciones en Rust:
-1. `CARGO_BUILD_JOBS=6 cargo test --workspace --manifest-path /home/juang/projects/Milixita/ui/Cargo.toml`
-   - `milixita_audio`: **`13 passed; 0 failed; 1 ignored`** (`live_pipewire_engine_start_and_stop` probado adicionalmente con `-- --ignored` contra el demonio PipeWire `1.6.12` activo en sesión: `1 passed in 0.08s`).
+1. `CARGO_BUILD_JOBS=6 cargo test --workspace --manifest-path ui/Cargo.toml`
+   - `milixita_audio`: **`14 passed; 0 failed; 1 ignored`** (incluye `playback_ring_accepts_full_5s_clause_without_overrun_and_interrupts_cleanly`; `live_pipewire_engine_start_and_stop` probado adicionalmente con `-- --ignored` contra el demonio PipeWire `1.6.12` activo en sesión).
    - `milixita_proto`: **`7 passed; 0 failed; 0 ignored`**.
    - `milixita_ui`: **`10 passed; 0 failed; 0 ignored`** (incluye test de regresión `tts_cancel_output_uses_monotonic_envelope_epoch_and_fatal_is_error`).
-   - Total workspace: **30 passed, 0 failed**.
-2. `CARGO_BUILD_JOBS=6 cargo build --release --manifest-path /home/juang/projects/Milixita/ui/Cargo.toml`
-   - Resultado: **`Finished release profile [optimized] target(s) in 7.63s`** (`0` errores).
+   - Total workspace: **31 passed, 0 failed**.
+2. `CARGO_BUILD_JOBS=6 cargo build --release --manifest-path ui/Cargo.toml`
+   - Resultado: **`Finished release profile [optimized] target(s) in 6.88s`** (`0` errores).
 
 ### 2.3 Validación real en GPU (Fase 3-GPU y Fase 7)
 1. **`scripts/bench_tts_optim.py --try-voice-design`** ([`docs/bench_tts_optim.json`](docs/bench_tts_optim.json)):
@@ -76,19 +76,18 @@ Comandos ejecutados tras las últimas ediciones en Rust:
 
 ---
 
-## 5. Cómo arrancarla y probarla al volver
+## 5. Cómo arrancarla y probarla
 
-1. *(Opcional recomendado para altavoces sin eco, una sola vez):* instalar y activar la configuración PipeWire WebRTC AEC para tu micrófono USB Fifine:
+1. *(Opcional recomendado para altavoces sin eco, una sola vez):* instalar y activar la configuración PipeWire WebRTC AEC:
    ```bash
-   cd /home/juang/projects/Milixita
    .venv/bin/python scripts/setup_pipewire_aec.py --install --restart-pipewire
    ```
-2. **Arrancar Milixita completa (backend + `llama-server` + STT + TTS + UI Rust):**
+2. **Arrancar Yuuki 100 % local (backend + `llama-server` + STT + TTS + UI Rust):**
    ```bash
-   cd /home/juang/projects/Milixita
    ./scripts/milixita-start.sh
    ```
    - Si deseas más margen libre de VRAM: `./scripts/milixita-start.sh --vram-mode margen_ampliado`
+   - Para pruebas externas con DeepSeek sin `llama-server` local: `DEEPSEEK_API_KEY="sk-..." ./scripts/milixita-start.sh --llm-provider deepseek`
    - Si quieres probar primero la UI/memoria sin cargar GPU (ej. con un juego abierto): `./scripts/milixita-start.sh --mock-models`
 3. **Re-ejecutar validación GPU completa en cualquier momento (con guardia anti-juegos):**
    ```bash

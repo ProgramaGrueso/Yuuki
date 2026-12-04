@@ -13,6 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 VRAMMode = Literal["completo", "margen_ampliado", "emergencia"]
 LlamaReasoningMode = Literal["off", "on", "auto"]
+LLMProvider = Literal["local", "deepseek", "openai_compat"]
 
 
 class MilixitaSettings(BaseSettings):
@@ -23,17 +24,16 @@ class MilixitaSettings(BaseSettings):
         extra="ignore",
     )
 
-    project_root: Path = Field(default=Path("/home/juang/projects/Milixita"))
+    project_root: Path = Field(default_factory=lambda: Path(__file__).resolve().parents[2])
     data_dir: Path = Field(default_factory=lambda: Path.home() / ".local" / "share" / "milixita")
     db_path: Path = Field(default_factory=lambda data: data["data_dir"] / "milixita.db")
 
-    llama_server_bin: Path = Field(default=Path("/mnt/Datos/llama-qwen4/build/bin/llama-server"))
-    llm_model_path: Path = Field(
-        default=Path(
-            "/home/juang/llm/qwen4-35b-a3b/UD-Q4_K_XL/"
-            "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
-        )
-    )
+    llama_server_bin: Path = Field(default=Path("llama-server"))
+    llm_model_path: Path = Field(default=Path("models/model.gguf"))
+    llm_provider: LLMProvider = "local"
+    llm_base_url: str | None = None
+    llm_model: str | None = None
+    llm_api_key: str | None = Field(default=None, repr=False)
     vram_mode: VRAMMode = "completo"
     moe_cache_mib: int | None = Field(default=None, ge=0)
 
@@ -102,6 +102,42 @@ class MilixitaSettings(BaseSettings):
     def llama_base_url(self) -> str:
         """URL HTTP base del servidor `llama-server` local."""
         return f"http://{self.llama_host}:{self.llama_port}"
+
+    @property
+    def is_local_llm(self) -> bool:
+        """Indica si el proveedor LLM activo es `llama-server` local."""
+        return self.llm_provider == "local"
+
+    @property
+    def effective_llm_base_url(self) -> str:
+        """URL HTTP base efectiva según el proveedor LLM configurado."""
+        if self.llm_base_url is not None and self.llm_base_url.strip():
+            return self.llm_base_url.strip().rstrip("/")
+        if self.llm_provider == "deepseek":
+            return "https://api.deepseek.com"
+        return self.llama_base_url
+
+    @property
+    def effective_llm_model(self) -> str:
+        """Nombre del modelo efectivo para peticiones `/chat/completions`."""
+        if self.llm_model is not None and self.llm_model.strip():
+            return self.llm_model.strip()
+        if self.llm_provider == "deepseek":
+            return "deepseek-chat"
+        if self.llm_provider == "openai_compat":
+            return "gpt-4o-mini"
+        return "qwen4-35b-a3b"
+
+    @property
+    def effective_llm_api_key(self) -> str | None:
+        """Clave API efectiva sin exponerla en `repr` ni persistirla en disco."""
+        if self.llm_api_key is not None and self.llm_api_key.strip():
+            return self.llm_api_key.strip()
+        if self.llm_provider == "deepseek":
+            return os.environ.get("DEEPSEEK_API_KEY", "").strip() or None
+        if self.llm_provider == "openai_compat":
+            return os.environ.get("OPENAI_API_KEY", "").strip() or None
+        return None
 
     @classmethod
     def default_session_token_path(cls, fallback_dir: Path | None = None) -> Path:
@@ -184,6 +220,7 @@ class MilixitaSettings(BaseSettings):
 
 
 __all__ = [
+    "LLMProvider",
     "LlamaReasoningMode",
     "MilixitaSettings",
     "VRAMMode",

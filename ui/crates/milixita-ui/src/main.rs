@@ -97,7 +97,7 @@ where
 
 fn print_help() {
     println!(
-        "milixita-ui - Interfaz de escritorio en español para Milixita (Maple)\n\n\
+        "milixita-ui - Interfaz de escritorio en español para Yuuki\n\n\
          Uso:\n  milixita-ui [OPCIONES]\n\n\
          Opciones:\n\
            --ws-url <URL>   URL base del servidor (por defecto: {DEFAULT_WS_URL})\n\
@@ -604,7 +604,7 @@ impl MilixitaUi {
     }
 
     fn title(&self) -> String {
-        format!("Milixita · Maple ({})", fsm_code(self.state.fsm_state))
+        format!("Yuuki ({})", fsm_code(self.state.fsm_state))
     }
 
     fn subscription(&self) -> Subscription<Message> {

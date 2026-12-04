@@ -46,7 +46,7 @@ impl ChatAuthor {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Usuario => "Tú",
-            Self::Asistente => "Maple",
+            Self::Asistente => "Yuuki",
             Self::Sistema => "Sistema",
         }
     }

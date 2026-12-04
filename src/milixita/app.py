@@ -20,7 +20,7 @@ from milixita.agents.registry import TaskRegistry
 from milixita.agents.workers import VoicePriorityGate
 from milixita.audio.ring_buffer import EpochAudioRingBuffer
 from milixita.audio.vad import FakeVADModel, SileroVADWrapper, VoiceActivityPipeline
-from milixita.config import MilixitaSettings, VRAMMode
+from milixita.config import LLMProvider, MilixitaSettings, VRAMMode
 from milixita.fsm.machine import VoiceStateMachine
 from milixita.fsm.turn_controller import TurnController
 from milixita.llm.chunker import SpanishClauseChunker
@@ -153,6 +153,28 @@ class MilixitaApp:
         elif self.settings.mock_models:
             resolved_llm = MockLLMClient()
         else:
+            if (
+                self.settings.is_local_llm
+                and self.settings.llm_base_url
+                and self.settings.llm_base_url.strip()
+                and not self.no_llama_supervisor
+            ):
+                raise ValueError(
+                    "En modo local no combines MILIXITA_LLM_BASE_URL con el supervisor automático; "
+                    "usa --llm-provider openai_compat o --no-llama-supervisor."
+                )
+            if self.settings.llm_provider == "deepseek" and not self.settings.effective_llm_api_key:
+                raise ValueError(
+                    "Falta la clave API para DeepSeek. Exporta DEEPSEEK_API_KEY o "
+                    "MILIXITA_LLM_API_KEY antes de iniciar."
+                )
+            if self.settings.llm_provider == "openai_compat" and not (
+                self.settings.llm_base_url and self.settings.llm_base_url.strip()
+            ):
+                raise ValueError(
+                    "Falta la URL base para openai_compat. Configura MILIXITA_LLM_BASE_URL o "
+                    "--llm-base-url."
+                )
             resolved_llm = LlamaServerClient(settings=self.settings)
 
         async def _llm_consolidation_extract(prompt: str) -> str:
@@ -202,7 +224,7 @@ class MilixitaApp:
         self.style_detector = StyleIntentDetector()
 
         self.supervisor: LlamaServerSupervisor | None = None
-        if not self.settings.mock_models and not self.no_llama_supervisor:
+        if not self.settings.mock_models and not self.no_llama_supervisor and self.settings.is_local_llm:
             self.supervisor = LlamaServerSupervisor(settings=self.settings)
 
         self.broker = DelegationBroker(
@@ -244,7 +266,9 @@ class MilixitaApp:
             broker=self.broker,
             supervisor=self.supervisor,
             health_interval_s=health_interval_s,
-            llama_ok_override=True if self.settings.mock_models else None,
+            llama_ok_override=(
+                True if (self.settings.mock_models or not self.settings.is_local_llm) else None
+            ),
         )
         self.app: FastAPI = create_app(self.runtime)
         self.token_path: Path | None = None
@@ -259,12 +283,26 @@ class MilixitaApp:
         self.write_session_token()
         if self.supervisor is not None:
             await self.supervisor.start()
-        await self.runtime.startup()
         logger.info(
-            "Milixita iniciada en http://%s:%s (mock_models=%s, session_id=%s, token_file=%s)",
+            "Sirviendo Yuuki en http://%s:%s (mock_models=%s, llm_provider=%s, llm_model=%s, "
+            "session_id=%s, token_file=%s)",
             self.settings.ws_host,
             self.settings.ws_port,
             self.settings.mock_models,
+            self.settings.llm_provider,
+            self.settings.effective_llm_model,
+            self.session_id,
+            self.token_path,
+        )
+        await self.runtime.startup()
+        logger.info(
+            "Yuuki iniciada en http://%s:%s (mock_models=%s, llm_provider=%s, llm_model=%s, "
+            "session_id=%s, token_file=%s)",
+            self.settings.ws_host,
+            self.settings.ws_port,
+            self.settings.mock_models,
+            self.settings.llm_provider,
+            self.settings.effective_llm_model,
             self.session_id,
             self.token_path,
         )
@@ -284,6 +322,17 @@ class MilixitaApp:
         self.write_session_token()
         if self.supervisor is not None:
             await self.supervisor.start()
+        logger.info(
+            "Sirviendo Yuuki en http://%s:%s (mock_models=%s, llm_provider=%s, llm_model=%s, "
+            "session_id=%s, token_file=%s)",
+            self.settings.ws_host,
+            self.settings.ws_port,
+            self.settings.mock_models,
+            self.settings.llm_provider,
+            self.settings.effective_llm_model,
+            self.session_id,
+            self.token_path,
+        )
 
         config = uvicorn.Config(
             self.app,
@@ -333,6 +382,22 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="No lanza ni gestiona el subproceso llama-server automáticamente.",
     )
     parser.add_argument(
+        "--llm-provider",
+        choices=("local", "deepseek", "openai_compat"),
+        default=None,
+        help="Proveedor LLM: local (llama-server), deepseek u openai_compat.",
+    )
+    parser.add_argument(
+        "--llm-model",
+        default=None,
+        help="Nombre de modelo para peticiones /chat/completions.",
+    )
+    parser.add_argument(
+        "--llm-base-url",
+        default=None,
+        help="URL base HTTP para proveedores OpenAI-compatible.",
+    )
+    parser.add_argument(
         "--db-path",
         type=Path,
         default=None,
@@ -358,6 +423,13 @@ def build_settings_from_args(args: argparse.Namespace) -> MilixitaSettings:
     if args.vram_mode is not None:
         vram_mode: VRAMMode = args.vram_mode
         overrides["vram_mode"] = vram_mode
+    if args.llm_provider is not None:
+        llm_provider: LLMProvider = args.llm_provider
+        overrides["llm_provider"] = llm_provider
+    if args.llm_model is not None:
+        overrides["llm_model"] = args.llm_model
+    if args.llm_base_url is not None:
+        overrides["llm_base_url"] = args.llm_base_url
     if args.db_path is not None:
         overrides["db_path"] = args.db_path
     return MilixitaSettings(**overrides)
