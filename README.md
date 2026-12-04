@@ -143,3 +143,9 @@ Añade `--no-audio` si ejecutas en un entorno sin demonio PipeWire activo (solo 
   ```bash
   CARGO_BUILD_JOBS=6 cargo test --workspace --manifest-path ui/Cargo.toml
   ```
+
+---
+
+## Licencia
+
+Este proyecto se distribuye bajo la licencia [MIT](LICENSE).
