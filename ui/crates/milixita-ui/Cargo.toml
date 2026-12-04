@@ -1,0 +1,16 @@
+[package]
+name = "milixita-ui"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+milixita-proto = { path = "../milixita-proto" }
+milixita-audio = { path = "../milixita-audio" }
+iced.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
