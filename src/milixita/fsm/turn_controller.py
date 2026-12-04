@@ -506,6 +506,7 @@ class TurnController:
         tts_packet_samples: int = DEFAULT_TTS_PACKET_SAMPLES,
         on_control_event: Callable[[ControlEnvelope], Any] | None = None,
         on_tts_audio: Callable[[AudioFrame], Any] | None = None,
+        orchestrator: Any | None = None,
         emit_audio_levels: bool = False,
         audio_levels_interval_ms: float = 40.0,
     ) -> None:
@@ -541,6 +542,7 @@ class TurnController:
 
         self._on_control_event = on_control_event
         self._on_tts_audio = on_tts_audio
+        self.orchestrator = orchestrator
         self.emit_audio_levels = bool(emit_audio_levels)
         self.audio_levels_interval_ms = float(audio_levels_interval_ms)
         self._last_levels_emit_ms: float = 0.0
@@ -1145,97 +1147,10 @@ class TurnController:
                     return
                 self.vad_pipeline.set_state(VoiceState.THINKING)
 
-                # 2. StyleIntentDetector pre-LLM (< 1 ms)
-                initial_style_source: Literal["default", "intent", "llm_tag", "ui"] = "default"
-                if self.style_detector is not None:
-                    raw_match = _call_style_detector(
-                        self.style_detector,
-                        text_es,
-                        self.fsm.vocal_style,
-                        self.fsm.previous_style,
-                    )
-                    new_style, det_conf, matched_phrase = _extract_style_decision(
-                        raw_match,
-                        self.fsm.vocal_style,
-                    )
-                    if new_style is not None:
-                        await self.set_vocal_style(
-                            new_style,
-                            trigger="natural_intent",
-                            confidence=det_conf,
-                            matched_phrase=matched_phrase,
-                        )
-                        initial_style_source = "intent"
-
-                user_turn_style = self.fsm.vocal_style.value
-
-                # 3. MemoryService.build_prompt_bundle
-                if self.memory is not None:
-                    bundle = await self.memory.build_prompt_bundle(
-                        self.session_id,
-                        text_es,
-                        user_turn_style,
-                    )
-                    messages = list(bundle.messages)
-                else:
-                    messages = [
-                        {"role": "system", "content": self.system_prompt_base},
-                        {"role": "user", "content": text_es},
-                    ]
-
-                if ctx.cancel_event.is_set() or not self.fsm.is_valid_epoch(ctx.epoch):
-                    return
-
-                # 4. LLM stream SSE -> SpanishClauseChunker -> TTS synthesize_clause
-                if self.llm is None:
-                    if self.fsm.state == VoiceState.THINKING:
-                        self.fsm.transition(VoiceState.IDLE, reason="llm_unconfigured", expected_epoch=ctx.epoch)
-                        self.vad_pipeline.set_state(VoiceState.IDLE)
-                    return
-
-                speak_enabled = (self.tts is not None) and (not self.privacy.speaker_muted)
-                chunker = self._make_chunker()
-                assistant_parts: list[str] = []
-
-                ctx.llm_task = asyncio.create_task(
-                    self._run_llm_producer(ctx, messages, chunker, speak_enabled, assistant_parts),
-                    name=f"milixita-llm-{ctx.turn_id}-{ctx.epoch}",
-                )
-                if speak_enabled:
-                    ctx.tts_task = asyncio.create_task(
-                        self._run_tts_consumer(ctx, initial_style_source=initial_style_source),
-                        name=f"milixita-tts-{ctx.turn_id}-{ctx.epoch}",
-                    )
-                    await asyncio.gather(ctx.llm_task, ctx.tts_task)
-                else:
-                    await ctx.llm_task
-
-                if ctx.cancel_event.is_set() or not self.fsm.is_valid_epoch(ctx.epoch):
-                    return
-
-                assistant_text = "".join(assistant_parts)
-
-                # 5. Cierre de turno en FSM antes de persistir memoria para no bloquear nuevo turno
-                if self.fsm.state == VoiceState.SPEAKING:
-                    self.fsm.on_playback_drained(epoch=ctx.epoch, reason="playback_drained")
-                    self.vad_pipeline.set_state(VoiceState.IDLE)
-                elif self.fsm.state == VoiceState.THINKING:
-                    self.fsm.transition(
-                        VoiceState.IDLE,
-                        reason="silent_response_complete",
-                        expected_epoch=ctx.epoch,
-                    )
-                    self.vad_pipeline.set_state(VoiceState.IDLE)
-
-                if self._active_ctx is ctx:
-                    self._active_ctx = None
-
-                await self._persist_turn_and_consolidate(
-                    user_text=text_es,
-                    assistant_text=assistant_text,
-                    turn_id=ctx.turn_id,
-                    user_style=user_turn_style,
-                    assistant_style=self.fsm.vocal_style.value,
+                await self._execute_from_thinking(
+                    ctx,
+                    text_es=text_es,
+                    speak_response=True,
                 )
             except asyncio.CancelledError:
                 _LOGGER.debug("Turno cancelado limpiamente por barge-in")
@@ -1243,6 +1158,378 @@ class TurnController:
             finally:
                 if self._active_ctx is ctx:
                     self._active_ctx = None
+
+    async def _stream_static_response(
+        self,
+        ctx: _ActiveTurnContext,
+        response_text: str,
+        *,
+        chunker: ClauseChunkerProtocol | PushClauseChunkerProtocol,
+        speak_enabled: bool,
+        initial_style_source: Literal["default", "intent", "llm_tag", "ui"],
+    ) -> None:
+        t_start = time.perf_counter()
+        await self._emit_control(
+            "llm.token",
+            LlmTokenPayload(
+                delta=response_text,
+                chunk_index=0,
+                is_done=False,
+                ttft_ms=round((time.perf_counter() - t_start) * 1000.0, 2),
+            ),
+            epoch=ctx.epoch,
+            turn_id=ctx.turn_id,
+        )
+        await self._emit_control(
+            "llm.token",
+            LlmTokenPayload(
+                delta="",
+                chunk_index=1,
+                is_done=True,
+                finish_reason="stop",
+                tok_per_sec=None,
+            ),
+            epoch=ctx.epoch,
+            turn_id=ctx.turn_id,
+        )
+        if not speak_enabled or self.tts is None:
+            return
+
+        ctx.tts_task = asyncio.create_task(
+            self._run_tts_consumer(ctx, initial_style_source=initial_style_source),
+            name=f"milixita-tts-{ctx.turn_id}-{ctx.epoch}",
+        )
+        try:
+            pieces = _feed_chunker(chunker, response_text)
+            pieces.extend(chunker.flush())
+            for idx, piece in enumerate(pieces):
+                if ctx.cancel_event.is_set() or not self.fsm.is_valid_epoch(ctx.epoch):
+                    break
+                spoken_text, _piece_style = _extract_chunk_fields(piece)
+                if spoken_text.strip():
+                    await ctx.tts_text_queue.put(
+                        (
+                            ctx.epoch,
+                            getattr(piece, "chunk_index", idx),
+                            spoken_text,
+                            self.fsm.vocal_style.value,
+                            "default",
+                        )
+                    )
+        finally:
+            ctx.tts_text_queue.put_nowait(None)
+
+        await ctx.tts_task
+
+    async def _execute_from_thinking(
+        self,
+        ctx: _ActiveTurnContext,
+        *,
+        text_es: str,
+        speak_response: bool,
+        persist_memory: bool = True,
+    ) -> None:
+        # 2. StyleIntentDetector pre-LLM (< 1 ms)
+        initial_style_source: Literal["default", "intent", "llm_tag", "ui"] = "default"
+        if self.style_detector is not None:
+            raw_match = _call_style_detector(
+                self.style_detector,
+                text_es,
+                self.fsm.vocal_style,
+                self.fsm.previous_style,
+            )
+            new_style, det_conf, matched_phrase = _extract_style_decision(
+                raw_match,
+                self.fsm.vocal_style,
+            )
+            if new_style is not None:
+                await self.set_vocal_style(
+                    new_style,
+                    trigger="natural_intent",
+                    confidence=det_conf,
+                    matched_phrase=matched_phrase,
+                )
+                initial_style_source = "intent"
+
+        user_turn_style = self.fsm.vocal_style.value
+        speak_enabled = bool(speak_response) and (self.tts is not None) and (not self.privacy.speaker_muted)
+
+        # Fast-path < 1 ms para consultas/cancelaciones de tareas delegadas
+        if self.orchestrator is not None:
+            fast_handler = getattr(self.orchestrator, "handle_voice_fast_command", None)
+            if callable(fast_handler):
+                fast_result = await fast_handler(text_es)
+                if fast_result is not None and getattr(fast_result, "matched", False):
+                    fast_reply = str(getattr(fast_result, "response_es", "")).strip()
+                    if fast_reply:
+                        chunker = self._make_chunker()
+                        await self._stream_static_response(
+                            ctx,
+                            fast_reply,
+                            chunker=chunker,
+                            speak_enabled=speak_enabled,
+                            initial_style_source=initial_style_source,
+                        )
+                        if ctx.cancel_event.is_set() or not self.fsm.is_valid_epoch(ctx.epoch):
+                            return
+                        if self.fsm.state == VoiceState.SPEAKING:
+                            self.fsm.on_playback_drained(epoch=ctx.epoch, reason="playback_drained")
+                            self.vad_pipeline.set_state(VoiceState.IDLE)
+                        elif self.fsm.state == VoiceState.THINKING:
+                            self.fsm.transition(
+                                VoiceState.IDLE,
+                                reason="fast_command_complete",
+                                expected_epoch=ctx.epoch,
+                            )
+                            self.vad_pipeline.set_state(VoiceState.IDLE)
+                        if self._active_ctx is ctx:
+                            self._active_ctx = None
+                        if persist_memory:
+                            await self._persist_turn_and_consolidate(
+                                user_text=text_es,
+                                assistant_text=fast_reply,
+                                turn_id=ctx.turn_id,
+                                user_style=user_turn_style,
+                                assistant_style=self.fsm.vocal_style.value,
+                            )
+                        return
+
+        # 3. MemoryService.build_prompt_bundle
+        if self.memory is not None:
+            bundle = await self.memory.build_prompt_bundle(
+                self.session_id,
+                text_es,
+                user_turn_style,
+            )
+            messages = list(bundle.messages)
+        else:
+            messages = [
+                {"role": "system", "content": self.system_prompt_base},
+                {"role": "user", "content": text_es},
+            ]
+
+        if ctx.cancel_event.is_set() or not self.fsm.is_valid_epoch(ctx.epoch):
+            return
+
+        # 4. LLM stream SSE -> SpanishClauseChunker -> TTS synthesize_clause
+        if self.llm is None:
+            if self.fsm.state == VoiceState.THINKING:
+                self.fsm.transition(VoiceState.IDLE, reason="llm_unconfigured", expected_epoch=ctx.epoch)
+                self.vad_pipeline.set_state(VoiceState.IDLE)
+            return
+
+        chunker = self._make_chunker()
+        assistant_parts: list[str] = []
+
+        ctx.llm_task = asyncio.create_task(
+            self._run_llm_producer(ctx, messages, chunker, speak_enabled, assistant_parts),
+            name=f"milixita-llm-{ctx.turn_id}-{ctx.epoch}",
+        )
+        if speak_enabled:
+            ctx.tts_task = asyncio.create_task(
+                self._run_tts_consumer(ctx, initial_style_source=initial_style_source),
+                name=f"milixita-tts-{ctx.turn_id}-{ctx.epoch}",
+            )
+            await asyncio.gather(ctx.llm_task, ctx.tts_task)
+        else:
+            await ctx.llm_task
+
+        if ctx.cancel_event.is_set() or not self.fsm.is_valid_epoch(ctx.epoch):
+            return
+
+        assistant_text = "".join(assistant_parts)
+
+        # 5. Cierre de turno en FSM antes de persistir memoria para no bloquear nuevo turno
+        if self.fsm.state == VoiceState.SPEAKING:
+            self.fsm.on_playback_drained(epoch=ctx.epoch, reason="playback_drained")
+            self.vad_pipeline.set_state(VoiceState.IDLE)
+        elif self.fsm.state == VoiceState.THINKING:
+            self.fsm.transition(
+                VoiceState.IDLE,
+                reason="silent_response_complete",
+                expected_epoch=ctx.epoch,
+            )
+            self.vad_pipeline.set_state(VoiceState.IDLE)
+
+        if self._active_ctx is ctx:
+            self._active_ctx = None
+
+        if persist_memory:
+            await self._persist_turn_and_consolidate(
+                user_text=text_es,
+                assistant_text=assistant_text,
+                turn_id=ctx.turn_id,
+                user_style=user_turn_style,
+                assistant_style=self.fsm.vocal_style.value,
+            )
+
+    def _enter_thinking_from_idle(self, text_es: str, *, reason: str) -> _ActiveTurnContext:
+        self.fsm.on_speech_start(mic_muted=False, reason=reason)
+        self.fsm.on_speech_end(speech_ms=MIN_VALID_SPEECH_MS, reason=reason)
+        self.fsm.on_stt_completed(text=text_es, is_valid=True, reason=reason)
+        self.vad_pipeline.set_state(VoiceState.THINKING)
+        ctx = _ActiveTurnContext(turn_id=self.fsm.turn_id, epoch=self.fsm.epoch)
+        self._active_ctx = ctx
+        return ctx
+
+    def submit_text_turn(
+        self,
+        text_es: str,
+        *,
+        speak_response: bool = True,
+    ) -> asyncio.Task[None]:
+        """Inyecta un turno escrito desde `THINKING` sin pasar por STT."""
+        cleaned = (text_es or "").strip()
+        if not cleaned:
+            return asyncio.create_task(asyncio.sleep(0))
+
+        async def _run_text_pipeline(ctx: _ActiveTurnContext | None) -> None:
+            active_ctx = ctx
+            try:
+                if active_ctx is None:
+                    if self.fsm.state in (
+                        VoiceState.TRANSCRIBING,
+                        VoiceState.THINKING,
+                        VoiceState.SPEAKING,
+                        VoiceState.LISTENING,
+                    ):
+                        await self.trigger_barge_in(BargeInTrigger.UI_STOP, preserve_listening=False)
+                    if self.fsm.state != VoiceState.IDLE:
+                        return
+                    active_ctx = self._enter_thinking_from_idle(cleaned, reason="chat_text_turn")
+                    active_ctx.runner_task = asyncio.current_task()
+
+                with bind_turn_context(
+                    turn_id=active_ctx.turn_id,
+                    epoch=active_ctx.epoch,
+                    component="turn_controller",
+                ):
+                    await self._execute_from_thinking(
+                        active_ctx,
+                        text_es=cleaned,
+                        speak_response=speak_response,
+                        persist_memory=True,
+                    )
+            except asyncio.CancelledError:
+                _LOGGER.debug("Turno de texto cancelado limpiamente por barge-in")
+                raise
+            finally:
+                if active_ctx is not None and self._active_ctx is active_ctx:
+                    self._active_ctx = None
+
+        if self.fsm.state == VoiceState.IDLE:
+            ctx = self._enter_thinking_from_idle(cleaned, reason="chat_text_turn")
+            ctx.runner_task = asyncio.create_task(
+                _run_text_pipeline(ctx),
+                name=f"milixita-text-turn-{ctx.turn_id}-ep-{ctx.epoch}",
+            )
+            return ctx.runner_task
+
+        return asyncio.create_task(
+            _run_text_pipeline(None),
+            name="milixita-text-turn-deferred",
+        )
+
+    async def handle_ptt_action(self, action: Literal["press", "release"]) -> VoiceState:
+        """Maneja `voice.ptt_action` (`press` / `release`) respetando `mic_muted` y `epoch`."""
+        if action == "press":
+            if self.privacy.mic_muted:
+                return self.fsm.state
+            if self.fsm.state in (
+                VoiceState.TRANSCRIBING,
+                VoiceState.THINKING,
+                VoiceState.SPEAKING,
+            ):
+                await self.trigger_barge_in(BargeInTrigger.PTT, preserve_listening=False)
+            if self.fsm.state == VoiceState.IDLE and not self.privacy.mic_muted:
+                ev = self.fsm.on_speech_start(
+                    mic_muted=self.privacy.mic_muted,
+                    reason="ptt_press",
+                )
+                self.vad_pipeline.set_state(
+                    VoiceState.LISTENING,
+                    turn_id=ev.turn_id,
+                    epoch=ev.epoch,
+                )
+            return self.fsm.state
+
+        if action == "release":
+            if self.fsm.state == VoiceState.LISTENING:
+                ev = self.vad_pipeline.force_end_turn()
+                if (
+                    ev is not None
+                    and ev.turn_buffer is not None
+                    and ev.turn_buffer.speech_ms >= MIN_VALID_SPEECH_MS
+                ):
+                    pinned_buf = AudioTurnBuffer(
+                        turn_id=self.fsm.turn_id,
+                        epoch=self.fsm.epoch,
+                        sample_rate=ev.turn_buffer.sample_rate,
+                        pcm_s16le=ev.turn_buffer.pcm_s16le,
+                        duration_ms=ev.turn_buffer.duration_ms,
+                        speech_ms=ev.turn_buffer.speech_ms,
+                        pre_roll_ms=ev.turn_buffer.pre_roll_ms,
+                    )
+                    self.start_turn(pinned_buf)
+                else:
+                    self.fsm.on_speech_end(speech_ms=0, reason="ptt_release_short")
+                    self.vad_pipeline.set_state(VoiceState.IDLE)
+            return self.fsm.state
+
+        raise ValueError(f"Acción PTT inválida: {action!r}")
+
+    def speak_notice(self, text_es: str) -> asyncio.Task[None]:
+        """Pronuncia un aviso breve del sistema si la FSM está en `IDLE` (sujeto a barge-in)."""
+        cleaned = (text_es or "").strip()
+        if (
+            not cleaned
+            or self.fsm.state != VoiceState.IDLE
+            or self.tts is None
+            or self.privacy.speaker_muted
+        ):
+            return asyncio.create_task(asyncio.sleep(0))
+
+        ctx = self._enter_thinking_from_idle(cleaned, reason="agent_voice_notice")
+
+        async def _run_notice() -> None:
+            with bind_turn_context(
+                turn_id=ctx.turn_id,
+                epoch=ctx.epoch,
+                component="turn_controller",
+            ):
+                try:
+                    chunker = self._make_chunker()
+                    await self._stream_static_response(
+                        ctx,
+                        cleaned,
+                        chunker=chunker,
+                        speak_enabled=True,
+                        initial_style_source="default",
+                    )
+                    if ctx.cancel_event.is_set() or not self.fsm.is_valid_epoch(ctx.epoch):
+                        return
+                    if self.fsm.state == VoiceState.SPEAKING:
+                        self.fsm.on_playback_drained(epoch=ctx.epoch, reason="playback_drained")
+                        self.vad_pipeline.set_state(VoiceState.IDLE)
+                    elif self.fsm.state == VoiceState.THINKING:
+                        self.fsm.transition(
+                            VoiceState.IDLE,
+                            reason="notice_complete",
+                            expected_epoch=ctx.epoch,
+                        )
+                        self.vad_pipeline.set_state(VoiceState.IDLE)
+                except asyncio.CancelledError:
+                    _LOGGER.debug("Aviso de voz cancelado por barge-in")
+                    raise
+                finally:
+                    if self._active_ctx is ctx:
+                        self._active_ctx = None
+
+        ctx.runner_task = asyncio.create_task(
+            _run_notice(),
+            name=f"milixita-notice-{ctx.turn_id}-ep-{ctx.epoch}",
+        )
+        return ctx.runner_task
 
     async def trigger_barge_in(
         self,
