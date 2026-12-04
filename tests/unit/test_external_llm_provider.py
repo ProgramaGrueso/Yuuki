@@ -258,3 +258,41 @@ def test_cli_args_support_external_llm_provider() -> None:
     assert settings.llm_provider == "deepseek"
     assert settings.llm_model == "deepseek-chat"
     assert settings.llm_base_url == "https://api.deepseek.com"
+
+
+@pytest.mark.asyncio
+async def test_extra_headers_and_incognito_session_propagation(tmp_path: Path) -> None:
+    transport = _RecordingAsyncTransport()
+    settings = MilixitaSettings(
+        data_dir=tmp_path / "hermes_mode",
+        llm_provider="openai_compat",
+        llm_base_url="http://127.0.0.1:8642/p/intimo/v1",
+        llm_model="hermes-agent",
+        llm_api_key="sk-hermes-secret",
+        llm_extra_headers={
+            "X-Hermes-Session-Id": "yuuki-voice-intimo",
+            "X-Hermes-Session-Key": "yuuki-voice-intimo",
+        },
+        incognito_session=True,
+    )
+    assert "sk-hermes-secret" not in repr(settings)
+    assert "yuuki-voice-intimo" not in repr(settings)
+
+    async with httpx.AsyncClient(transport=transport) as http_client:
+        client = LlamaServerClient(settings=settings, client=http_client)
+        await client.complete_once([{"role": "user", "content": "Hola"}])
+
+    req_headers = transport.requests[0]["headers"]
+    assert req_headers["authorization"] == "Bearer sk-hermes-secret"
+    assert req_headers["x-hermes-session-id"] == "yuuki-voice-intimo"
+    assert req_headers["x-hermes-session-key"] == "yuuki-voice-intimo"
+
+    app = MilixitaApp(
+        settings=settings,
+        stt=DummySTTEngine(),
+        tts=DummyTTSEngine(),
+        embedder=DeterministicHashEmbedder(),
+        vad_model=object(),
+    )
+    assert app.turn_controller.privacy.incognito_session is True
+

@@ -34,6 +34,7 @@ class MilixitaSettings(BaseSettings):
     llm_base_url: str | None = None
     llm_model: str | None = None
     llm_api_key: str | None = Field(default=None, repr=False)
+    llm_extra_headers: dict[str, str] = Field(default_factory=dict, repr=False)
     vram_mode: VRAMMode = "completo"
     moe_cache_mib: int | None = Field(default=None, ge=0)
 
@@ -67,6 +68,7 @@ class MilixitaSettings(BaseSettings):
     voice_identity: str = "maple_es_v1"
     default_vocal_style: str = "normal"
     headset_profile: bool = False
+    incognito_session: bool = False
     mock_models: bool = False
 
     @field_validator(

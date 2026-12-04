@@ -46,6 +46,7 @@ class LlamaServerClient:
         settings: MilixitaSettings | None = None,
         model_name: str | None = None,
         api_key: str | None = None,
+        extra_headers: dict[str, str] | None = None,
         send_llama_extras: bool | None = None,
         timeout_s: float = 120.0,
         connect_timeout_s: float = 5.0,
@@ -61,6 +62,14 @@ class LlamaServerClient:
             if isinstance(resolved_api_key, str) and resolved_api_key.strip()
             else None
         )
+        raw_headers = (
+            extra_headers if extra_headers is not None else resolved_settings.llm_extra_headers
+        )
+        self._extra_headers: dict[str, str] = {
+            str(k).strip(): str(v).strip()
+            for k, v in (raw_headers or {}).items()
+            if str(k).strip() and str(v).strip()
+        }
         self.send_llama_extras: bool = (
             resolved_settings.is_local_llm
             if send_llama_extras is None
@@ -85,9 +94,10 @@ class LlamaServerClient:
 
     def _request_headers(self) -> dict[str, str]:
         """Construye cabeceras HTTP opcionales sin exponer credenciales en logs."""
+        headers = dict(self._extra_headers)
         if self._api_key:
-            return {"Authorization": f"Bearer {self._api_key}"}
-        return {}
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        return headers
 
     def _get_client(self) -> httpx.AsyncClient:
         if self._external_client is not None:

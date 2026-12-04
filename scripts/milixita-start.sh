@@ -19,8 +19,12 @@ if [[ -f "${ROOT_DIR}/.env" ]]; then
             val="${BASH_REMATCH[2]}"
             val="${val#"${val%%[![:space:]]*}"}"
             val="${val%"${val##*[![:space:]]}"}"
-            if [[ "$val" =~ ^\"(.*)\"$ || "$val" =~ ^\'(.*)\'$ ]]; then
-                val="${BASH_REMATCH[1]}"
+            if [[ ${#val} -ge 2 ]]; then
+                if [[ "${val:0:1}" == '"' && "${val: -1}" == '"' ]]; then
+                    val="${val:1:${#val}-2}"
+                elif [[ "${val:0:1}" == "'" && "${val: -1}" == "'" ]]; then
+                    val="${val:1:${#val}-2}"
+                fi
             fi
             if [[ -z "${!key+x}" ]]; then
                 export "${key}=${val}"

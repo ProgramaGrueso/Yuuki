@@ -251,7 +251,10 @@ class MilixitaApp:
             chunker_factory=SpanishClauseChunker,
             session_id=self.session_id,
             voice_identity=self.settings.voice_identity,
-            privacy=PrivacyState(headset_profile=self.settings.headset_profile),
+            privacy=PrivacyState(
+                headset_profile=self.settings.headset_profile,
+                incognito_session=self.settings.incognito_session,
+            ),
             system_prompt_base=MILIXITA_BASE_SYSTEM_PROMPT,
             orchestrator=self.broker,
             emit_audio_levels=True,
