@@ -1,70 +1,96 @@
-# Entrega — Fase 0: Investigación y Diseño (Proyecto Milixita)
+# Entrega Final — Proyecto Milixita (Fases 0 a 7)
 
 - **Fecha:** 2026-12-04
 - **Repositorio:** `/home/juang/projects/Milixita` (rama `main`)
-- **Alcance:** Fase 0 completa (sin comenzar implementación de Fase 1 hasta aprobación explícita de Juan).
+- **Estado:** Todas las fases (0 a 7), optimización TTS en GPU, validación E2E real en GPU, compilación Rust `--release`, auditoría interna QA y revisión cruzada externa completadas y verificadas.
 
 ---
 
-## 1. Qué se hizo
+## 1. Resumen de lo construido por fase
 
-1. **Inicialización del repositorio y entorno Python 3.12 (`uv`):**
-   - Creación de `/home/juang/projects/Milixita` en Git (`main`), [`.gitignore`](.gitignore), [`pyproject.toml`](pyproject.toml) y entorno virtual `.venv` con Python `3.12.13`.
-2. **Diseño de arquitectura crítica (Carbon + consolidación Neon):**
-   - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (derivado de [`docs/arch_draft.md`](docs/arch_draft.md) e integrado con los resultados empíricos de F0.2 y F0.3):
-     - Integración verificada de PipeWire `1.6.12` (`library.name = aec/libspa-aec-webrtc` + las 6 claves reales de `libspa-aec-webrtc.so`, ruta limpia hacia el DAC Fifine evitando distorsión del EQ).
-     - FSM determinista (`IDLE`, `LISTENING`, `TRANSCRIBING`, `THINKING`, `SPEAKING`, `INTERRUPTED`) con `(turn_id, epoch)` y protocolo de cancelación post-confirmación `< 120 ms`.
-     - Protocolo doble WebSocket (`/ws/v1/audio` con cabecera binaria `MLX1` de 24 bytes + `/ws/v1/control` JSON tipado) + REST `/api/v1/*`.
-     - Arquitectura vocal separando identidad inmutable (`maple_es_v1`) y 10 estilos interpretativos, detector léxico-gramatical `< 1 ms` + etiqueta `[[STYLE:<id>]]`.
-     - Memoria persistente Día Cero: esquema SQLite WAL + FTS5 español + `sqlite-vec` (CPU `MiniLM-L12-v2`), `ContextBudgetGuard` con preservación de prefijo KV cache y versionado `superseded_by` / borrado físico de índices.
-     - Orquestación runtime no bloqueante (Fase 5) con slot LLM dedicado para background y `VoicePriorityGate`.
-     - Evaluación de UI en Rust (Fase 6): recomendación de Rust puro con `iced` (`wgpu`/Vulkan) + `pipewire-rs` + `rtrb` frente a Tauri 2 (`webkit2gtk-4.1` en Wayland+NVIDIA).
-3. **Benchmarks reales en hardware objetivo (Hydrogen F0.2 y F0.3):**
-   - [`scripts/bench_llm_moe.py`](scripts/bench_llm_moe.py) → [`docs/bench_llm.md`](docs/bench_llm.md) / [`docs/bench_llm.json`](docs/bench_llm.json): 5 perfiles de `Qwen4-35B-A3B-UD-Q4_K_XL` en español puro (`--cpu-moe`, `--moe-cache-mib`, `--n-cpu-moe`, `--reasoning off`).
-   - [`scripts/bench_audio_stack.py`](scripts/bench_audio_stack.py) → [`docs/bench_audio.md`](docs/bench_audio.md) / [`docs/bench_audio.json`](docs/bench_audio.json): Silero VAD v5/v6 ONNX, `faster-whisper-large-v3-turbo` (GPU vs CPU), `Qwen3-TTS-12Hz-1.7B-Base` (normal, susurro, sensual, con muestras `.wav` en [`docs/samples/`](docs/samples/)), `paraphrase-multilingual-MiniLM-L12-v2` en CPU y prueba real de coexistencia simultánea.
-   - [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md): consolidado técnico de todas las mediciones.
-4. **Trazabilidad, QA interna y revisión cruzada externa:**
-   - [`docs/DELEGATIONS.md`](docs/DELEGATIONS.md): registro completo de delegaciones (Neon / Carbon / Hydrogen / Claude Code).
-   - **QA interna (`qa-hydrogen`, F0.5):** detectó 3 errores críticos (`trg_facts_ad`/`trg_facts_au` fallando en SQLite 3.53.1 tras soft-delete, búfer `<= 22` caracteres truncando `[[STYLE:explicativa_didactica]]`, y referencia residual `maple_es_anchor_24k.wav`) y 5 menores. Todos corregidos y verificados en ejecución.
-   - **Revisión cruzada externa (`claude -p`, F0.6):** señaló la latencia bloqueante del TTS (`RTF 1.73–1.84`), la invalidación del KV prefix cache por bloques dinámicos en el prompt de sistema, la contención CPU (`-t 8` vs `-t 6`), el margen estrecho de VRAM (`1,181 MiB` libres en coexistencia) y la diferencia entre latencia de confirmación VAD y cancelación post-confirmación. Todos integrados en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-
----
-
-## 2. Evidencia de comandos y resultados reales verificados
-
-1. **Benchmark LLM MoE (`scripts/bench_llm_moe.py`):**
-   - `/usr/bin/llama-server` (`1.0.0-dev`) falló con `unknown pre-tokenizer type: 'qwen4'`.
-   - `/mnt/Datos/llama-qwen4/build/bin/llama-server` (`1.1.1-dev`, build `366`) cargó `Qwen4-35B-A3B-UD-Q4_K_XL` correctamente.
-   - **Perfil E (`--cpu-moe --moe-cache-mib 4096 --reasoning off -fa on -c 16384 -ctk q8_0 -ctv q8_0 -t 8`):**
-     - Arranque: `2.786 s` | VRAM pico: `8,544 MiB` (`+7,681 MiB`) | RSS pico: `24,693.50 MiB` | RAM delta `free -m`: `+1,327 MiB` | Swap delta: `0 MiB`.
-     - Turno 1: `TTFT_content = 1,399.61 ms`, `gen = 55.34 tok/s`. Turno 2 (`cache_n = 276`): `TTFT_content = 417.74 ms`, `gen = 57.95 tok/s`.
-   - **Perfil B (`--cpu-moe --moe-cache-mib 2048`):** VRAM pico `6,554 MiB` (`37.79 / 37.64 tok/s`).
-2. **Benchmark Audio y Coexistencia (`scripts/bench_audio_stack.py`):**
-   - **Silero VAD (`silero-vad==6.3`, CPU ONNX):** exige `512` muestras (`32 ms`); re-encuadre `480->512` media `0.1764 ms`, `p95 = 0.2001 ms`, `+46.52 MiB` RSS, `0 MiB` VRAM.
-   - **STT (`faster-whisper-large-v3-turbo`, `language="es"`, `beam_size=1`):** GPU (`int8_float16`) `147.58 ms` media (`p95 = 152.18 ms`, `+1,287 MiB` VRAM) vs CPU (`int8`, 8 hilos) `3,820.14 ms` media (`0 MiB` VRAM). Requiere `nvidia-cublas-cu12` precargado vía `RTLD_GLOBAL` y `av==18.1.1`.
-   - **Embeddings (`MiniLM-L12-v2`, CPU, offline):** `11.45 ms` media / `16.34 ms` p95 aislado (`49.36 ms` en coexistencia bajo contención `-t 8`), `+413.24 MiB` RSS, `0 MiB` VRAM.
-   - **TTS (`Qwen3-TTS-12Hz-1.7B-Base`, `bfloat16`, `sdpa`):** `+5,826 MiB` VRAM pico (`7,004 MiB` con escritorio), `ASR = 1.0000`, similitud `0.9511–0.9612` (medida con su propio encoder 2048-d), pero **`RTF = 1.7295–1.8394`** y sin streaming nativo (`6,768.96 ms` en 1.ª cláusula). `sample_susurro_raw.wav` demostró que el modelo `base` con referencia modal no susurra (`voiced_frac = 0.694`).
-   - **Coexistencia real (LLM Perfil E + STT GPU + TTS GPU + VAD + MiniLM):** `14,792 MiB` VRAM usados / `1,181 MiB` libres (`< 15,000 MiB`), RAM pico `15,804 MiB` (`15.43 GiB` / `62.7 GiB`), Swap `+18 MiB` en carga / `0` thrashing en inferencia, turno E2E pared `9,357.49 ms`.
-3. **Validación final de esquema SQLite, triggers FTS5, struct binario y estado GPU (`.venv/bin/python` tras la última edición de `ARCHITECTURE.md`):**
-   - Salida real: `FINAL_CHECK: SQLite DDL+triggers OK | MLX1 struct=24 bytes OK | Zero PENDIENTE OK`
-   - Verificación post-cierre: `pgrep -af llama-server` vacío (`0` procesos residuales), `nvidia-smi` en `1,063 MiB` usados / `14,910 MiB` libres.
-
----
-
-## 3. Criterios de aceptación de Fase 0
-
-| Criterio de aceptación | Estado | Evidencia / Matiz honesto |
+| Fase | Entregables implementados | Estado |
 |---|---|---|
-| **1. Presupuesto de recursos medido (`< 15.0 GB VRAM`, `< 48 GB RAM`, sin swapping)** | **Cumplido** | Medido en coexistencia real: `14,792 MiB` VRAM usados / `1,181 MiB` libres y `15.43 GiB` RAM, `0` thrashing swap. *(Matiz: margen estrecho en VRAM para contexto 16k lleno; mitigado con Perfil B `--moe-cache-mib 2048`).* |
-| **2. Viabilidad vocal comprobada en español (identidad fija + susurro/sensual)** | **Cumplido con limitación documentada** | Muestras `.wav` reales generadas en [`docs/samples/`](docs/samples/). Español impecable (`ASR = 1.0`), pero se comprobó que `Qwen3-TTS-1.7B-Base` en `qwen-tts==0.1.1` tiene `RTF 1.73–1.84` (no tiempo real) y no susurra desde referencia modal. Queda definido el plan técnico para resolverlo en Fase 3 (`0.6B`/`torch.compile`/`flash-attn`/`CosyVoice2-0.5B` + clip nativo en susurro). |
-| **3. Contrato de arquitectura cerrado** | **Cumplido** | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) completo (FSM/barge-in/PipeWire AEC, WebSocket binario+JSON, memoria SQLite+FTS5+vec, orquestador runtime, evaluación Rust `iced` + `pipewire-rs`). |
-| **4. Trazabilidad de jerarquía y revisión cruzada** | **Cumplido** | [`docs/DELEGATIONS.md`](docs/DELEGATIONS.md) + auditoría interna `qa-hydrogen` + revisión cruzada externa `claude -p`. |
-| **5. Evidencia completa en `ENTREGA.md`** | **Cumplido** | Este documento. |
+| **Fase 0 — Investigación y Diseño** | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md), [`docs/bench_llm.md`](docs/bench_llm.md), [`docs/bench_audio.md`](docs/bench_audio.md), [`docs/DELEGATIONS.md`](docs/DELEGATIONS.md) | Completada |
+| **Fase 1 — Infraestructura** | [`pyproject.toml`](pyproject.toml), `.venv` (Python `3.12.13`), [`src/milixita/config.py`](src/milixita/config.py), [`logging_setup.py`](src/milixita/logging_setup.py), [`server/ws_protocol.py`](src/milixita/server/ws_protocol.py) (`MLX1` 24 bytes + DTOs), [`llm/supervisor.py`](src/milixita/llm/supervisor.py), [`audio/pipewire_aec.py`](src/milixita/audio/pipewire_aec.py), [`scripts/setup_pipewire_aec.py`](scripts/setup_pipewire_aec.py), [`scripts/check_gpu_free.py`](scripts/check_gpu_free.py) | Completada |
+| **Fase 2 — Conversación por Voz** | [`src/milixita/audio/`](src/milixita/audio/) (`types.py`, `ring_buffer.py`, `vad.py` Silero `512` muestras + `EchoLeakageGuard` + `EchoTailHoldoff`, `capture_local.py`), [`src/milixita/fsm/`](src/milixita/fsm/) (`states.py`, `machine.py`, `turn_controller.py`), [`src/milixita/stt/faster_whisper_engine.py`](src/milixita/stt/faster_whisper_engine.py), [`src/milixita/llm/llama_server_client.py`](src/milixita/llm/llama_server_client.py) | Completada |
+| **Fase 3 — Naturalidad y Expresividad** | [`src/milixita/llm/chunker.py`](src/milixita/llm/chunker.py) (`SpanishClauseChunker` + extractor `[[STYLE:...]]`), [`src/milixita/tts/`](src/milixita/tts/) (`styles.py` 10 estilos + DSP, `intent_detector.py`, `speaker_verify.py`, `qwen3_tts_engine.py` con `torch.compile(mode="default")` bajando RTF de `1.78` a **`0.68`** y tope `max_new_tokens=360`), referencia susurrada nativa [`docs/samples/sample_susurro_v2.wav`](docs/samples/sample_susurro_v2.wav) | Completada |
+| **Fase 4 — Memoria Persistente Día Cero** | [`src/milixita/memory/`](src/milixita/memory/) (`schema.sql` SQLite WAL + FTS5 + `sqlite-vec`, `db.py`, `spanish_text.py`, `embeddings.py` CPU `MiniLM-L12-v2`, `retriever.py` RRF + decaimiento, `budget_guard.py` 12/20/50/18 preservando prefijo KV, `crud.py` con `superseded_by` y borrado físico, `consolidator.py`, `service.py`) | Completada |
+| **Fase 5 — Orquestación y Agentes Runtime** | [`src/milixita/agents/`](src/milixita/agents/) (`cost_guard.py`, `registry.py`, `workers.py` con `VoicePriorityGate` en `IDLE`, `broker.py` con `Semaphore` de concurrencia y avisos hablados no intrusivos), [`src/milixita/server/api.py`](src/milixita/server/api.py) (FastAPI auth token + `Origin` loopback + doble WS), [`src/milixita/app.py`](src/milixita/app.py) (`MilixitaApp` + `milixita-server`) | Completada |
+| **Fase 6 — Interfaz de Escritorio Linux (Rust)** | Workspace [`ui/`](ui/Cargo.toml): [`milixita-proto`](ui/crates/milixita-proto/src/lib.rs), [`milixita-audio`](ui/crates/milixita-audio/src/lib.rs) (`pipewire 0.10.1` + `rtrb` + `AtomicU32` epoch + fade `5 ms`), [`milixita-ui`](ui/crates/milixita-ui/src/main.rs) (`iced 0.14` en español puro: chat, 10 estilos sobre identidad Maple, visor/editor de memoria, tareas background, controles de privacidad, Esc/PTT) y [`scripts/milixita-start.sh`](scripts/milixita-start.sh) | Completada |
+| **Fase 7 — Optimización, Estabilidad y Cierre** | [`scripts/bench_tts_optim.py`](scripts/bench_tts_optim.py), [`scripts/verify_e2e_gpu.py`](scripts/verify_e2e_gpu.py), [`scripts/run_gpu_validation.sh`](scripts/run_gpu_validation.sh), auditoría QA (`F7.4`), revisión cruzada externa (`F7.5`) y correcciones verificadas (`F7.6`) | Completada |
 
 ---
 
-## 4. Dudas abiertas y decisiones requeridas antes de Fase 1 / Fase 3
+## 2. Evidencia de pruebas y comandos ejecutados (después de las últimas ediciones)
 
-1. **Referencia vocal base ("Maple" en español):** en F0.3 se usó el perfil sintético femenino local (`docs/samples/ref_maple_es.wav`, `6.75 s`). ¿Te gusta ese timbre base (escuchando `docs/samples/sample_normal.wav`) o prefieres aportar tus propios clips limpios (normal, susurro real, sensual) antes de Fase 3?
-2. **Estrategia TTS para bajar de `RTF 1.73` a `< 0.5` con streaming y susurro real:** cuando lleguemos a Fase 2/3, ¿autorizas descargar `Qwen3-TTS-12Hz-0.6B-Base` / `VoiceDesign` o `CosyVoice2-0.5B` (y compilar `flash-attn`) si las optimizaciones sobre `1.7B-Base` (`torch.compile`) no bajan el RTF de `0.5`?
-3. **Aprobación para iniciar Fase 1 (Infraestructura):** confirma si procedemos a crear el esqueleto `src/milixita/`, configurar PipeWire AEC (`50-milixita-aec.conf`), levantar el supervisor `llama-server` y construir el servidor FastAPI + WebSocket asíncrono.
+### 2.1 Suite Python completa (`0 % GPU`)
+Comando: `/home/juang/projects/Milixita/.venv/bin/pytest -v`
+```text
+============================= 98 passed in 10.43s ==============================
+```
+Incluye pruebas unitarias de códec `MLX1`, configuración, FSM/epoch/barge-in (`< 120 ms` asyncio, fade `5 ms`), Silero VAD ONNX real en CPU (`512` muestras), `SpanishClauseChunker`, los 10 estilos de `StyleIntentDetector` y DSP, `HybridRetriever` RRF, `ContextBudgetGuard`, persistencia SQLite WAL + `MiniLMEmbedder` real offline en CPU, delegación no bloqueante, WebSockets reales con Uvicorn (`test_full_pipeline_ws.py`), y regresiones de QA (`test_qa_regressions.py`: lock CUDA en TTS, semáforo del broker, escape `LIKE`, rechazo `Origin` externo `1008` y rate-limit de errores `MLX1`).
+
+### 2.2 Workspace Rust (`milixita-audio`, `milixita-proto`, `milixita-ui`)
+Comandos ejecutados tras las últimas ediciones en Rust:
+1. `CARGO_BUILD_JOBS=6 cargo test --workspace --manifest-path /home/juang/projects/Milixita/ui/Cargo.toml`
+   - `milixita_audio`: **`13 passed; 0 failed; 1 ignored`** (`live_pipewire_engine_start_and_stop` probado adicionalmente con `-- --ignored` contra el demonio PipeWire `1.6.12` activo en sesión: `1 passed in 0.08s`).
+   - `milixita_proto`: **`7 passed; 0 failed; 0 ignored`**.
+   - `milixita_ui`: **`10 passed; 0 failed; 0 ignored`** (incluye test de regresión `tts_cancel_output_uses_monotonic_envelope_epoch_and_fatal_is_error`).
+   - Total workspace: **30 passed, 0 failed**.
+2. `CARGO_BUILD_JOBS=6 cargo build --release --manifest-path /home/juang/projects/Milixita/ui/Cargo.toml`
+   - Resultado: **`Finished release profile [optimized] target(s) in 7.63s`** (`0` errores).
+
+### 2.3 Validación real en GPU (Fase 3-GPU y Fase 7)
+1. **`scripts/bench_tts_optim.py --try-voice-design`** ([`docs/bench_tts_optim.json`](docs/bench_tts_optim.json)):
+   - `Qwen3-TTS-12Hz-1.7B-Base` baseline: VRAM pico `5,781 MiB`, RTF corto `1.7788`, medio `1.7667`.
+   - **`Qwen3-TTS-12Hz-1.7B-Base` + `torch.compile(mode="default")`:** VRAM pico `5,825 MiB`, **RTF corto `0.6868` / medio `0.6801`** (`+61.5%` más rápido, tiempo real `< 1.0x`), similitud `0.9743`, `ASR = 1.0`.
+   - `Qwen3-TTS-12Hz-0.6B-Base` sin compilar: VRAM pico `5,243 MiB`, RTF `1.7440`.
+   - `Qwen3-TTS-12Hz-1.7B-VoiceDesign` (susurro nativo [`docs/samples/sample_susurro_v2.wav`](docs/samples/sample_susurro_v2.wav)): `ASR = 1.0`, similitud `0.9146`, RMS `-30.61 dBFS`.
+2. **`scripts/verify_e2e_gpu.py --llama-threads 6 --vram-mode completo`** ([`docs/verify_e2e_gpu.json`](docs/verify_e2e_gpu.json)):
+   - `llama-server` (`1.1.1-dev`) con `Qwen4-35B-A3B-UD-Q4_K_XL` (`-np 2 -t 6 --cpu-moe --moe-cache-mib 4096 --reasoning off`) + STT GPU + TTS GPU compilado + MiniLM CPU + SQLite WAL:
+   - **Pico VRAM:** `14,473 MiB` usados / `1,501 MiB` libres (`0` OOM CUDA en `866` muestras).
+   - **Pico RAM / Swap:** `14,759 MiB` RAM (`+6,328 MiB` sobre `64,199 MiB`), Swap `+141 MiB` en carga (`0` thrashing).
+   - **Turnos 1–6 (incluye audio `MLX1` + cambios a `susurro`, `seria`, `normal`):** `confidence = 0.9407` en STT; cambios de estilo `true`.
+   - **Barge-in en vivo:** `cancel_output_latency_ms = 40.9 ms`, `return_to_idle_ms = 40.94 ms`, `sse_stream_cancelled = true`, recuperación exitosa.
+   - **Consolidación y reinicio completo de `MilixitaApp`:** `14` turnos consolidados vía LLM (`used_fallback = false`, `3` hechos); tras reiniciar sobre la misma DB SQLite (`PRAGMA integrity_check = ok`), recuperó `"azul cobalto"` y `"Cusco"`.
+
+---
+
+## 3. Correcciones aplicadas tras QA interna (`F7.4`) y revisión cruzada (`F7.5`)
+
+- **Sincronización monotónica de `epoch` y `turn_id` en UI Rust:** corregida regresión crítica en `state.rs` y `ws_client.rs` donde `tts.cancel_output` podía revertir `AudioHandle` al `old_epoch` y `system.health` pisaba `turn_id` con `0`.
+- **Exclusión mutua CUDA en `Qwen3TTSEngine`:** añadido `threading.Lock` y chequeo `_is_stale` tras adquirir el lock antes de lanzar `generate_voice_clone`, evitando carreras concurrentes tras barge-in sobre el modelo compilado.
+- **Propagación de `CancelledError`:** corregidos los `finally` de `_run_llm_producer` y `_run_tts_consumer` en `turn_controller.py`.
+- **Control de concurrencia en `DelegationBroker`:** añadido `asyncio.Semaphore` alineado con `max_active_tasks` y guarda para no sobrescribir tareas `cancelled`.
+- **Seguridad y resiliencia:** escritura atómica `0o600` del token de sesión, validación de `Origin` loopback en WebSockets, límite de tamaño en `/ws/v1/control` y `POST /api/v1/memory/import`, rate-limit de errores `MLX1` en `/ws/v1/audio`, escape `LIKE ... ESCAPE '\'` en `crud.py`, registro 1:1 de `agent.dispatch_task`, `severity="fatal"` rojo en UI, y conexión de `llm_extractor` + `emit_audio_levels=True` en `MilixitaApp`.
+
+---
+
+## 4. Criterios de aceptación y limitaciones conocidas
+
+- **Criterios cumplidos:** voz bidireccional en español puro con barge-in determinista (`40.9 ms`), 10 estilos sobre identidad constante con susurro validado, memoria persistente multicapa Día Cero (SQLite WAL + FTS5 + `sqlite-vec` + `ContextBudgetGuard`), orquestación runtime no bloqueante, UI nativa Rust (`iced 0.14` + `pipewire 0.10.1` + `rtrb`), y coexistencia estable en `16 GB VRAM` / `64 GB RAM` (`14,473 MiB` pico).
+- **Limitaciones conocidas:**
+  1. `qwen-tts==0.1.1` no soporta streaming intra-cláusula nativo ni cancelación en mitad de una llamada CUDA `generate_voice_clone` ya iniciada; `torch.compile` acelera la síntesis por debajo del tiempo real (`RTF ~0.68`, tras ~31 s de warmup único en arranque), y la cancelación acústica del audio ya enviado ocurre en `20–40 ms` vía fade `5 ms` + `rtrb`.
+  2. La ventana de escritorio gráfica de `milixita-ui` se verificó mediante compilación `--release`, pruebas unitarias de estado/codec/audio y `--help`, sin sesión humana interactiva con ventana Wayland abierta (lista para que Juan la pruebe en pantalla).
+  3. El modo `completo` (`--moe-cache-mib 4096`) deja `~1.5 GiB` libres en GPU; si corres otras aplicaciones pesadas en VRAM, usa `--vram-mode margen_ampliado` (`--moe-cache-mib 2048`, deja `~3.5 GiB` libres).
+
+---
+
+## 5. Cómo arrancarla y probarla al volver
+
+1. *(Opcional recomendado para altavoces sin eco, una sola vez):* instalar y activar la configuración PipeWire WebRTC AEC para tu micrófono USB Fifine:
+   ```bash
+   cd /home/juang/projects/Milixita
+   .venv/bin/python scripts/setup_pipewire_aec.py --install --restart-pipewire
+   ```
+2. **Arrancar Milixita completa (backend + `llama-server` + STT + TTS + UI Rust):**
+   ```bash
+   cd /home/juang/projects/Milixita
+   ./scripts/milixita-start.sh
+   ```
+   - Si deseas más margen libre de VRAM: `./scripts/milixita-start.sh --vram-mode margen_ampliado`
+   - Si quieres probar primero la UI/memoria sin cargar GPU (ej. con un juego abierto): `./scripts/milixita-start.sh --mock-models`
+3. **Re-ejecutar validación GPU completa en cualquier momento (con guardia anti-juegos):**
+   ```bash
+   ./scripts/run_gpu_validation.sh
+   ```

@@ -538,6 +538,18 @@ class AgentCancelTaskPayload(BaseModel):
     task_id: str
 
 
+class AgentDispatchTaskPayload(BaseModel):
+    """Solicitud UI -> Backend para despachar una tarea delegada (`agent.dispatch_task`)."""
+
+    title: str
+    spec_json: str | dict[str, Any] = "{}"
+    agent_role: str = "worker"
+    model_target: str = "cpu_io"
+    priority: int = 5
+    notify_by_voice: bool = True
+    request_id: str | None = None
+
+
 # ---------------------------------------------------------------------------
 # Envelope v1 y helpers
 # ---------------------------------------------------------------------------
@@ -581,6 +593,7 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "agent.task_update": AgentTaskDTO,
     "agent.query_tasks": AgentQueryTasksPayload,
     "agent.cancel_task": AgentCancelTaskPayload,
+    "agent.dispatch_task": AgentDispatchTaskPayload,
     "system.health": SystemHealthPayload,
     "system.error": SystemErrorPayload,
 }
@@ -629,6 +642,7 @@ __all__ = [
     "AUDIO_HEADER_STRUCT",
     "AUDIO_MAGIC",
     "AgentCancelTaskPayload",
+    "AgentDispatchTaskPayload",
     "AgentQueryTasksPayload",
     "AgentTaskDTO",
     "AudioFlags",

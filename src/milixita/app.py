@@ -148,11 +148,28 @@ class MilixitaApp:
                 local_files_only=True,
             )
 
+        if llm is not None:
+            resolved_llm = llm
+        elif self.settings.mock_models:
+            resolved_llm = MockLLMClient()
+        else:
+            resolved_llm = LlamaServerClient(settings=self.settings)
+
+        async def _llm_consolidation_extract(prompt: str) -> str:
+            return await resolved_llm.complete_once(
+                [{"role": "user", "content": prompt}],
+                slot_id=1,
+                temperature=0.1,
+                max_tokens=768,
+                response_format={"type": "json_object"},
+            )
+
         self.memory = SQLiteMemoryService(
             self.db,
             embedder=resolved_embedder,
             system_prompt_base=MILIXITA_BASE_SYSTEM_PROMPT,
             n_ctx=self.settings.llama_ctx_size,
+            llm_extractor=_llm_consolidation_extract,
             voice_priority_gate=self.gate,
         )
 
@@ -162,13 +179,6 @@ class MilixitaApp:
             resolved_stt = DummySTTEngine()
         else:
             resolved_stt = FasterWhisperEngine(settings=self.settings)
-
-        if llm is not None:
-            resolved_llm = llm
-        elif self.settings.mock_models:
-            resolved_llm = MockLLMClient()
-        else:
-            resolved_llm = LlamaServerClient(settings=self.settings)
 
         if tts is not None:
             resolved_tts = tts
@@ -222,6 +232,7 @@ class MilixitaApp:
             privacy=PrivacyState(headset_profile=self.settings.headset_profile),
             system_prompt_base=MILIXITA_BASE_SYSTEM_PROMPT,
             orchestrator=self.broker,
+            emit_audio_levels=True,
         )
 
         self.runtime = AppRuntime(

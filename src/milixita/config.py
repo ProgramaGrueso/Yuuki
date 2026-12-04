@@ -120,21 +120,26 @@ class MilixitaSettings(BaseSettings):
         return self.default_session_token_path(fallback_dir=self.data_dir)
 
     def write_session_token(self, token_path: Path | None = None) -> Path:
-        """Escribe `session_token` en disco con permisos estrictos `0o600`."""
+        """Escribe `session_token` de forma atómica con permisos estrictos `0o600`."""
         target = (token_path or self.get_session_token_path()).expanduser()
         target.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(target.parent, 0o700)
 
+        tmp_path = target.parent / f".{target.name}.{secrets.token_hex(8)}.tmp"
         fd = os.open(
-            target,
-            os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+            tmp_path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL,
             0o600,
         )
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 handle.write(f"{self.session_token}\n")
-        finally:
-            os.chmod(target, 0o600)
+            os.chmod(tmp_path, 0o600)
+            os.replace(tmp_path, target)
+        except Exception:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+            raise
         return target
 
     @classmethod

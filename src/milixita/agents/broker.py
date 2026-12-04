@@ -179,6 +179,7 @@ class DelegationBroker:
         self._active_worker_tasks: set[asyncio.Task[None]] = set()
         self._notify_tasks: set[asyncio.Task[None]] = set()
         self._stop_event: asyncio.Event | None = None
+        self._concurrency_sem = asyncio.Semaphore(max(1, int(self.cost_guard.default_quota.max_active_tasks)))
         self._running = False
 
     @property
@@ -375,6 +376,15 @@ class DelegationBroker:
             if current is None or current.status == "cancelled" or item.cancel_event.is_set():
                 continue
 
+            await self._concurrency_sem.acquire()
+            if not self._running:
+                self._concurrency_sem.release()
+                break
+            current = self.registry.get_task(task_id)
+            if current is None or current.status == "cancelled" or item.cancel_event.is_set():
+                self._concurrency_sem.release()
+                continue
+
             worker_task = asyncio.create_task(
                 self._run_scheduled_item(item),
                 name=f"milixita-agent-{task_id}",
@@ -387,6 +397,9 @@ class DelegationBroker:
         async def _on_progress(pct: int, step_es: str) -> None:
             if item.cancel_event.is_set():
                 return
+            current = self.registry.get_task(item.task_id)
+            if current is None or current.status == "cancelled":
+                return
             updated = await self.registry.update_task(
                 item.task_id,
                 progress_pct=pct,
@@ -398,38 +411,45 @@ class DelegationBroker:
             if updated is not None:
                 await self._emit_task_update(updated)
 
-        running_rec = await self.registry.update_task(
-            item.task_id,
-            status="running",
-            progress_pct=5,
-            step_es="Iniciando ejecución en segundo plano",
-        )
-        if running_rec is not None:
-            await self._emit_task_update(running_rec)
-
-        ctx = TaskExecutionContext(
-            task_id=item.task_id,
-            session_id=item.session_id,
-            origin_turn_id=item.origin_turn_id,
-            title=item.title,
-            spec=item.spec,
-            cancel_event=item.cancel_event,
-            tracker=item.tracker,
-            gate=self.gate,
-            registry=self.registry,
-            allowed_roots=self.worker_pool.allowed_roots,
-            memory_service=self.worker_pool.memory_service,
-            llm_client=self.worker_pool.llm_client,
-            _progress_cb=_on_progress,
-        )
-
         final_rec: TaskRecord | None = None
         try:
+            current = self.registry.get_task(item.task_id)
+            if current is None or current.status == "cancelled" or item.cancel_event.is_set():
+                return
+
+            running_rec = await self.registry.update_task(
+                item.task_id,
+                status="running",
+                progress_pct=5,
+                step_es="Iniciando ejecución en segundo plano",
+            )
+            if running_rec is not None:
+                await self._emit_task_update(running_rec)
+
+            ctx = TaskExecutionContext(
+                task_id=item.task_id,
+                session_id=item.session_id,
+                origin_turn_id=item.origin_turn_id,
+                title=item.title,
+                spec=item.spec,
+                cancel_event=item.cancel_event,
+                tracker=item.tracker,
+                gate=self.gate,
+                registry=self.registry,
+                allowed_roots=self.worker_pool.allowed_roots,
+                memory_service=self.worker_pool.memory_service,
+                llm_client=self.worker_pool.llm_client,
+                _progress_cb=_on_progress,
+            )
+
             outcome = await asyncio.wait_for(
                 self.worker_pool.execute(ctx, model_target=item.model_target),
                 timeout=item.tracker.remaining_wall_time_s(),
             )
-            if item.cancel_event.is_set():
+            current_after = self.registry.get_task(item.task_id)
+            if item.cancel_event.is_set() or (
+                current_after is not None and current_after.status == "cancelled"
+            ):
                 raise asyncio.CancelledError("Tarea cancelada antes de confirmar finalización.")
 
             tokens_in = max(item.tracker.tokens_in, outcome.tokens_in)
@@ -499,6 +519,7 @@ class DelegationBroker:
             )
         finally:
             self._items.pop(item.task_id, None)
+            self._concurrency_sem.release()
 
         if final_rec is not None:
             await self._emit_task_update(final_rec)

@@ -873,9 +873,15 @@ class MemoryRepository:
             params.append(cat_filter)
         if query and query.strip():
             norm_q = normalize_spanish(query)
-            clauses.append("(content_normalized LIKE ? OR fact_key LIKE ?)")
-            like_pat = f"%{norm_q}%"
-            params.extend([like_pat, like_pat])
+            raw_q = query.strip().casefold()
+            escaped_norm = norm_q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            escaped_raw = raw_q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            if norm_q:
+                clauses.append("(content_normalized LIKE ? ESCAPE '\\' OR fact_key LIKE ? ESCAPE '\\')")
+                params.extend([f"%{escaped_norm}%", f"%{escaped_raw}%"])
+            else:
+                clauses.append("fact_key LIKE ? ESCAPE '\\'")
+                params.append(f"%{escaped_raw}%")
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
 

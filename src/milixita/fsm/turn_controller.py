@@ -963,7 +963,11 @@ class TurnController:
                 if callable(aclose):
                     try:
                         await _maybe_await(aclose())
-                    except (Exception, asyncio.CancelledError):
+                    except asyncio.CancelledError:
+                        if speak_enabled:
+                            ctx.tts_text_queue.put_nowait(None)
+                        raise
+                    except Exception:
                         pass
             if speak_enabled:
                 ctx.tts_text_queue.put_nowait(None)
@@ -1058,7 +1062,9 @@ class TurnController:
                     if callable(aclose):
                         try:
                             await _maybe_await(aclose())
-                        except (Exception, asyncio.CancelledError):
+                        except asyncio.CancelledError:
+                            raise
+                        except Exception:
                             pass
 
     async def _persist_turn_and_consolidate(

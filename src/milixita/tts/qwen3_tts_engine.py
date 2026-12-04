@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import threading
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
@@ -119,6 +120,7 @@ class Qwen3TTSEngine:
         self._loaded_identity: str | None = None
         self._style_prompts: dict[VocalStyleId, Any] = {}
         self._anchor_embedding: np.ndarray | None = None
+        self._cuda_lock = threading.Lock()
 
     @property
     def is_loaded(self) -> bool:
@@ -186,6 +188,10 @@ class Qwen3TTSEngine:
 
     def preload_voice_identity(self, identity_id: str) -> None:
         """Precalcula en RAM los 10 `voice_clone_prompt` para 0 ms de cambio en caliente."""
+        with self._cuda_lock:
+            self._preload_voice_identity_locked(identity_id)
+
+    def _preload_voice_identity_locked(self, identity_id: str) -> None:
         if self._loaded_identity == identity_id and len(self._style_prompts) == len(VocalStyleId):
             return
 
@@ -269,7 +275,23 @@ class Qwen3TTSEngine:
         )
 
     def _generate_sync(self, text_es: str, style_id: VocalStyleId) -> np.ndarray:
-        self.preload_voice_identity(self.identity_id)
+        with self._cuda_lock:
+            return self._generate_locked(text_es, style_id)
+
+    def _generate_if_fresh(
+        self,
+        text_es: str,
+        style_id: VocalStyleId,
+        epoch: int,
+        cancel_event: asyncio.Event,
+    ) -> np.ndarray:
+        with self._cuda_lock:
+            if self._is_stale(epoch, cancel_event):
+                return np.empty((0,), dtype=np.float32)
+            return self._generate_locked(text_es, style_id)
+
+    def _generate_locked(self, text_es: str, style_id: VocalStyleId) -> np.ndarray:
+        self._preload_voice_identity_locked(self.identity_id)
         model = self._ensure_model()
         profile = get_style_profile(style_id)
         prompt = self._style_prompts[style_id]
@@ -301,7 +323,9 @@ class Qwen3TTSEngine:
             return
 
         resolved_style = resolve_style_id(style_id)
-        audio_f32 = await asyncio.to_thread(self._generate_sync, cleaned_text, resolved_style)
+        audio_f32 = await asyncio.to_thread(
+            self._generate_if_fresh, cleaned_text, resolved_style, epoch, cancel_event
+        )
         if self._is_stale(epoch, cancel_event) or audio_f32.size == 0:
             return
 

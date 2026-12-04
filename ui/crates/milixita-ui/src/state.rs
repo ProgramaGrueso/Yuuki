@@ -432,7 +432,7 @@ impl AppState {
             }
             msg_types::TTS_CANCEL_OUTPUT => {
                 if let Ok(payload) = env.parse_payload::<TtsCancelOutputPayload>() {
-                    effects.push(self.handle_tts_cancel_output(payload));
+                    effects.push(self.handle_tts_cancel_output(env.epoch, payload));
                 }
             }
             msg_types::VOICE_STYLE_CHANGED => {
@@ -567,14 +567,19 @@ impl AppState {
         self.vocal_style = payload.vocal_style;
     }
 
-    pub fn handle_tts_cancel_output(&mut self, payload: TtsCancelOutputPayload) -> StateSideEffect {
-        self.active_epoch = self.active_epoch.max(payload.target_epoch);
+    pub fn handle_tts_cancel_output(
+        &mut self,
+        env_epoch: u32,
+        payload: TtsCancelOutputPayload,
+    ) -> StateSideEffect {
+        let next_epoch = self.active_epoch.max(env_epoch).max(payload.target_epoch);
+        self.active_epoch = next_epoch;
         self.active_turn_id = payload.target_turn_id;
         self.fsm_state = VoiceState::Interrupted;
         self.fsm_reason = payload.reason.clone();
         self.finalize_streaming_assistant(Some(format!("interrumpido ({})", payload.reason)));
         StateSideEffect::InterruptAudioOutput {
-            target_epoch: payload.target_epoch,
+            target_epoch: next_epoch,
         }
     }
 
@@ -671,7 +676,8 @@ impl AppState {
 
     pub fn handle_system_error(&mut self, payload: SystemErrorPayload) {
         let is_error = payload.severity.eq_ignore_ascii_case("error")
-            || payload.severity.eq_ignore_ascii_case("critical");
+            || payload.severity.eq_ignore_ascii_case("critical")
+            || payload.severity.eq_ignore_ascii_case("fatal");
         self.notice = Some(UiNotice {
             is_error,
             message: format!("[{}] {}", payload.code, payload.message_es),
@@ -986,5 +992,58 @@ mod tests {
             effects,
             vec![StateSideEffect::InterruptAudioOutput { target_epoch: 8 }]
         );
+    }
+
+    #[test]
+    fn tts_cancel_output_uses_monotonic_envelope_epoch_and_fatal_is_error() {
+        let mut state = AppState::default();
+        let fsm_env = ControlEnvelope::new(
+            msg_types::FSM_STATE_CHANGED,
+            2,
+            5,
+            &FsmStateChangedPayload {
+                from_state: VoiceState::Speaking,
+                to_state: VoiceState::Interrupted,
+                reason: "barge_in:voice".to_owned(),
+                transition_ms: 0.4,
+            },
+        )
+        .unwrap();
+        state.apply_control_envelope(&fsm_env);
+        assert_eq!(state.active_epoch, 2);
+
+        // Backend real envía env.epoch = new_epoch (2) y payload.target_epoch = old_epoch (1).
+        let cancel_env = ControlEnvelope::new(
+            msg_types::TTS_CANCEL_OUTPUT,
+            2,
+            5,
+            &TtsCancelOutputPayload {
+                target_epoch: 1,
+                target_turn_id: 5,
+                reason: "barge_in".to_owned(),
+            },
+        )
+        .unwrap();
+        let effects = state.apply_control_envelope(&cancel_env);
+        assert_eq!(state.active_epoch, 2);
+        assert_eq!(
+            effects,
+            vec![StateSideEffect::InterruptAudioOutput { target_epoch: 2 }]
+        );
+
+        let err_env = ControlEnvelope::new(
+            msg_types::SYSTEM_ERROR,
+            2,
+            5,
+            &SystemErrorPayload {
+                code: "cuda_oom".to_owned(),
+                severity: "fatal".to_owned(),
+                message_es: "Sin memoria GPU".to_owned(),
+                recoverable: false,
+            },
+        )
+        .unwrap();
+        state.apply_control_envelope(&err_env);
+        assert!(state.notice.as_ref().expect("notice").is_error);
     }
 }

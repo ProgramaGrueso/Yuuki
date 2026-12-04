@@ -258,7 +258,10 @@ fn validate_frame_params(
 }
 
 /// Empaqueta una trama binaria `MLX1` con cabecera fija de 24 bytes little-endian.
-pub fn pack_audio_frame(header: &AudioFrameHeader, pcm_payload: &[u8]) -> Result<Vec<u8>, ProtoError> {
+pub fn pack_audio_frame(
+    header: &AudioFrameHeader,
+    pcm_payload: &[u8],
+) -> Result<Vec<u8>, ProtoError> {
     validate_frame_params(
         header.channels,
         header.sample_rate,
@@ -520,6 +523,7 @@ pub mod msg_types {
     pub const AGENT_TASK_UPDATE: &str = "agent.task_update";
     pub const AGENT_QUERY_TASKS: &str = "agent.query_tasks";
     pub const AGENT_CANCEL_TASK: &str = "agent.cancel_task";
+    pub const AGENT_DISPATCH_TASK: &str = "agent.dispatch_task";
     pub const SYSTEM_HEALTH: &str = "system.health";
     pub const SYSTEM_ERROR: &str = "system.error";
 }
@@ -928,6 +932,40 @@ pub struct AgentCancelTaskPayload {
     pub task_id: String,
 }
 
+const fn default_dispatch_priority() -> u32 {
+    5
+}
+
+fn default_dispatch_role() -> String {
+    "worker".to_owned()
+}
+
+fn default_dispatch_target() -> String {
+    "cpu_io".to_owned()
+}
+
+fn default_spec_json() -> serde_json::Value {
+    serde_json::Value::String("{}".to_owned())
+}
+
+/// Despacho de tarea delegada (`agent.dispatch_task`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentDispatchTaskPayload {
+    pub title: String,
+    #[serde(default = "default_spec_json")]
+    pub spec_json: serde_json::Value,
+    #[serde(default = "default_dispatch_role")]
+    pub agent_role: String,
+    #[serde(default = "default_dispatch_target")]
+    pub model_target: String,
+    #[serde(default = "default_dispatch_priority")]
+    pub priority: u32,
+    #[serde(default = "default_true")]
+    pub notify_by_voice: bool,
+    #[serde(default)]
+    pub request_id: Option<String>,
+}
+
 // ---------------------------------------------------------------------------
 // Envelope v1
 // ---------------------------------------------------------------------------
@@ -1026,7 +1064,8 @@ mod tests {
         assert_eq!(&packed[..AUDIO_HEADER_LEN], &expected_header);
         assert_eq!(&packed[AUDIO_HEADER_LEN..], &pcm);
 
-        let (decoded, decoded_pcm) = unpack_audio_frame(&packed).expect("decodificación MLX1 válida");
+        let (decoded, decoded_pcm) =
+            unpack_audio_frame(&packed).expect("decodificación MLX1 válida");
         assert_eq!(decoded, header);
         assert_eq!(decoded_pcm, &pcm);
     }
@@ -1067,7 +1106,8 @@ mod tests {
             48_000,
         );
         let packed_empty = pack_audio_frame(&earcon_header, &[]).expect("pack vacío válido");
-        let (unpacked_empty, payload_empty) = unpack_audio_frame(&packed_empty).expect("unpack vacío");
+        let (unpacked_empty, payload_empty) =
+            unpack_audio_frame(&packed_empty).expect("unpack vacío");
         assert_eq!(unpacked_empty, earcon_header);
         assert!(payload_empty.is_empty());
     }
@@ -1238,7 +1278,10 @@ mod tests {
             (FactCategory::TrabajoProyecto, "trabajo_proyecto"),
             (FactCategory::RutinaHorario, "rutina_horario"),
             (FactCategory::SaludContexto, "salud_contexto"),
-            (FactCategory::InstruccionPermanente, "instruccion_permanente"),
+            (
+                FactCategory::InstruccionPermanente,
+                "instruccion_permanente",
+            ),
             (FactCategory::Otro, "otro"),
         ];
         assert_eq!(FactCategory::ALL.len(), 8);
@@ -1315,7 +1358,10 @@ mod tests {
             vram_profile: "8gb".to_owned(),
         };
         let ack_env = ControlEnvelope::new(msg_types::SESSION_HELLO_ACK, 1, 0, &ack).unwrap();
-        assert_eq!(ack_env.parse_payload::<SessionHelloAckPayload>().unwrap(), ack);
+        assert_eq!(
+            ack_env.parse_payload::<SessionHelloAckPayload>().unwrap(),
+            ack
+        );
 
         let fsm = FsmStateChangedPayload {
             from_state: VoiceState::Idle,

@@ -308,6 +308,7 @@ async fn run_connected_session(
 
     let audio_handle_out = audio_handle.cloned();
     let turn_id_for_audio = Arc::clone(&shared_turn_id);
+    let epoch_for_audio = Arc::clone(&shared_server_epoch);
     let audio_writer = tokio::spawn(async move {
         let Some(handle) = audio_handle_out.as_ref() else {
             // Mantiene vivo el canal de audio en modo texto sin despertar cada 8 ms.
@@ -321,11 +322,13 @@ async fn run_connected_session(
         loop {
             interval.tick().await;
             while let Some(frame_bytes) = handle.pop_mic_frame_512() {
+                let server_epoch = epoch_for_audio.load(Ordering::Acquire);
+                let frame_epoch = server_epoch.max(handle.active_epoch());
                 let header = AudioFrameHeader::new(
                     AudioStreamType::MicPcmIn,
                     AudioSampleFormat::PcmS16le,
                     AudioFlags::NONE,
-                    handle.active_epoch(),
+                    frame_epoch,
                     turn_id_for_audio.load(Ordering::Acquire),
                     seq,
                     CAPTURE_SAMPLE_RATE,
@@ -408,7 +411,17 @@ fn sync_audio_on_control(
     shared_turn_id: &AtomicU32,
     shared_server_epoch: &AtomicU32,
 ) {
-    shared_turn_id.store(env.turn_id, Ordering::Release);
+    if matches!(
+        env.msg_type.as_str(),
+        msg_types::SESSION_HELLO_ACK
+            | msg_types::FSM_STATE_CHANGED
+            | msg_types::STT_TRANSCRIPT
+            | msg_types::TTS_CHUNK_META
+            | msg_types::TTS_CANCEL_OUTPUT
+    ) {
+        shared_turn_id.store(env.turn_id, Ordering::Release);
+    }
+
     let Some(handle) = audio_handle else {
         return;
     };
@@ -422,10 +435,11 @@ fn sync_audio_on_control(
         }
         msg_types::TTS_CANCEL_OUTPUT => {
             if let Ok(payload) = env.parse_payload::<TtsCancelOutputPayload>() {
+                let next_epoch = env.epoch.max(payload.target_epoch);
                 let prev = shared_server_epoch.load(Ordering::Acquire);
-                if payload.target_epoch >= prev {
-                    shared_server_epoch.store(payload.target_epoch, Ordering::Release);
-                    handle.interrupt_output(payload.target_epoch);
+                if next_epoch >= prev {
+                    shared_server_epoch.store(next_epoch, Ordering::Release);
+                    handle.interrupt_output(next_epoch);
                 }
             }
         }

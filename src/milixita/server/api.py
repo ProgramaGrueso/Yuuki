@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 import numpy as np
 import psutil
@@ -30,6 +31,7 @@ from milixita.memory.embeddings import DeterministicHashEmbedder
 from milixita.memory.service import SQLiteMemoryService
 from milixita.server.ws_protocol import (
     AgentCancelTaskPayload,
+    AgentDispatchTaskPayload,
     AgentQueryTasksPayload,
     AudioFlags,
     AudioFrameError,
@@ -61,18 +63,18 @@ from milixita.server.ws_protocol import (
 logger = get_logger("server.api")
 
 DEFAULT_HEALTH_INTERVAL_S: float = 5.0
+MAX_CONTROL_MESSAGE_BYTES: int = 262_144
+AUDIO_ERROR_RATE_LIMIT_S: float = 1.0
+_LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
-class AgentDispatchTaskPayload(BaseModel):
-    """Payload UI -> Backend para despachar una tarea delegada (`agent.dispatch_task`)."""
-
-    title: str
-    spec_json: str | dict[str, Any] = "{}"
-    agent_role: str = "worker"
-    model_target: str = "cpu_io"
-    priority: int = 5
-    notify_by_voice: bool = True
-    request_id: str | None = None
+def _is_allowed_ws_origin(origin: str | None) -> bool:
+    """Permite clientes nativos sin cabecera `Origin` o orígenes loopback locales."""
+    if origin is None or not origin.strip():
+        return True
+    parsed = urlparse(origin.strip())
+    host = (parsed.hostname or "").casefold()
+    return host in _LOOPBACK_HOSTS
 
 
 class MemoryImportFactItem(BaseModel):
@@ -88,7 +90,7 @@ class MemoryImportFactItem(BaseModel):
 class MemoryImportPayload(BaseModel):
     """Carga JSON aceptada por `POST /api/v1/memory/import`."""
 
-    facts: list[MemoryImportFactItem] = Field(default_factory=list)
+    facts: list[MemoryImportFactItem] = Field(default_factory=list, max_length=500)
 
 
 def _extract_token(
@@ -646,6 +648,10 @@ def create_app(
 
     @app.websocket("/ws/v1/audio")
     async def ws_audio(websocket: WebSocket) -> None:
+        if not _is_allowed_ws_origin(websocket.headers.get("origin")):
+            await websocket.accept()
+            await websocket.close(code=1008, reason="Origen WebSocket no permitido")
+            return
         provided = _extract_token(
             websocket.headers.get("authorization"),
             websocket.headers.get("x-milixita-token"),
@@ -658,6 +664,28 @@ def create_app(
 
         await websocket.accept()
         runtime.audio_clients.add(websocket)
+        last_audio_error_at = 0.0
+
+        async def _send_audio_error_rate_limited(code: str, message_es: str) -> None:
+            nonlocal last_audio_error_at
+            now = time.monotonic()
+            if (now - last_audio_error_at) < AUDIO_ERROR_RATE_LIMIT_S:
+                return
+            last_audio_error_at = now
+            await runtime.broadcast_control(
+                make_envelope(
+                    "system.error",
+                    SystemErrorPayload(
+                        code=code,
+                        severity="warn",
+                        message_es=message_es,
+                        recoverable=True,
+                    ),
+                    epoch=runtime.turn_controller.active_epoch,
+                    turn_id=runtime.turn_controller.active_turn_id,
+                )
+            )
+
         try:
             while True:
                 msg = await websocket.receive()
@@ -665,37 +693,18 @@ def create_app(
                     break
                 raw_bytes = msg.get("bytes")
                 if raw_bytes is None:
-                    # /ws/v1/audio acepta únicamente tramas binarias MLX1
-                    await runtime.broadcast_control(
-                        make_envelope(
-                            "system.error",
-                            SystemErrorPayload(
-                                code="audio_binary_only",
-                                severity="warn",
-                                message_es="El canal /ws/v1/audio solo acepta tramas binarias MLX1.",
-                                recoverable=True,
-                            ),
-                            epoch=runtime.turn_controller.active_epoch,
-                            turn_id=runtime.turn_controller.active_turn_id,
-                        )
+                    await _send_audio_error_rate_limited(
+                        "audio_binary_only",
+                        "El canal /ws/v1/audio solo acepta tramas binarias MLX1.",
                     )
                     continue
 
                 try:
                     header, payload = unpack_audio_frame(raw_bytes)
                 except AudioFrameError as exc:
-                    await runtime.broadcast_control(
-                        make_envelope(
-                            "system.error",
-                            SystemErrorPayload(
-                                code="invalid_mlx1_frame",
-                                severity="warn",
-                                message_es=f"Trama binaria MLX1 inválida: {exc}",
-                                recoverable=True,
-                            ),
-                            epoch=runtime.turn_controller.active_epoch,
-                            turn_id=runtime.turn_controller.active_turn_id,
-                        )
+                    await _send_audio_error_rate_limited(
+                        "invalid_mlx1_frame",
+                        f"Trama binaria MLX1 inválida: {exc}",
                     )
                     continue
 
@@ -721,21 +730,12 @@ def create_app(
                         seq += 1
                         await runtime.turn_controller.process_audio_frame(frame)
                 elif pcm_s16le:
-                    await runtime.broadcast_control(
-                        make_envelope(
-                            "system.error",
-                            SystemErrorPayload(
-                                code="invalid_mic_frame_size",
-                                severity="warn",
-                                message_es=(
-                                    f"MIC_PCM_IN debe alinearse a {VAD_FRAME_SAMPLES} muestras @ "
-                                    f"{VAD_SAMPLE_RATE} Hz."
-                                ),
-                                recoverable=True,
-                            ),
-                            epoch=runtime.turn_controller.active_epoch,
-                            turn_id=runtime.turn_controller.active_turn_id,
-                        )
+                    await _send_audio_error_rate_limited(
+                        "invalid_mic_frame_size",
+                        (
+                            f"MIC_PCM_IN debe alinearse a {VAD_FRAME_SAMPLES} muestras @ "
+                            f"{VAD_SAMPLE_RATE} Hz."
+                        ),
                     )
         except WebSocketDisconnect:
             pass
@@ -744,6 +744,10 @@ def create_app(
 
     @app.websocket("/ws/v1/control")
     async def ws_control(websocket: WebSocket) -> None:
+        if not _is_allowed_ws_origin(websocket.headers.get("origin")):
+            await websocket.accept()
+            await websocket.close(code=1008, reason="Origen WebSocket no permitido")
+            return
         provided = _extract_token(
             websocket.headers.get("authorization"),
             websocket.headers.get("x-milixita-token"),
@@ -759,6 +763,24 @@ def create_app(
         try:
             while True:
                 raw_text = await websocket.receive_text()
+                if len(raw_text.encode("utf-8")) > MAX_CONTROL_MESSAGE_BYTES:
+                    await runtime.send_control_to(
+                        websocket,
+                        make_envelope(
+                            "system.error",
+                            SystemErrorPayload(
+                                code="control_message_too_large",
+                                severity="warn",
+                                message_es=(
+                                    f"Mensaje de control excede el límite de {MAX_CONTROL_MESSAGE_BYTES} bytes."
+                                ),
+                                recoverable=True,
+                            ),
+                            epoch=runtime.turn_controller.active_epoch,
+                            turn_id=runtime.turn_controller.active_turn_id,
+                        ),
+                    )
+                    continue
                 try:
                     envelope = ControlEnvelope.model_validate_json(raw_text)
                 except Exception as exc:
