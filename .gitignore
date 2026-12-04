@@ -1,0 +1,22 @@
+# Entornos Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Bases de datos y logs
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.log
+
+# Build Rust / Node / artefactos temporales
+target/
+node_modules/
+dist/
+*.tmp
+.DS_Store
